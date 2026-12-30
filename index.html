@@ -282,7 +282,7 @@ function check(e){
 }
 // wees in a row at the current level, computed in time order (same rule as the Sheet)
 function localStreaks(){
-  const trips=log.filter(x=>x.kind==="trip"||x.kind==="level").sort((a,b)=>a.ts-b.ts);
+  const trips=log.filter(x=>(x.kind==="trip"||x.kind==="level")&&!x.demo).sort((a,b)=>a.ts-b.ts);
   let s=0,g=0,prevL=null;
   for(const e of trips){
     if(e.kind==="level"){s=0;prevL=e.level;continue}
@@ -295,12 +295,12 @@ function localStreaks(){
   return {streak:s,goal1:g};
 }
 function todayCounts(){
-  const t=dstr(new Date()), today=log.filter(x=>x.kind==="trip"&&x.date===t);
+  const t=dstr(new Date()), today=log.filter(x=>x.kind==="trip"&&x.date===t&&!x.demo);
   return {trips:today.length,acc:today.filter(x=>WHAT[x.what].acc).length,
     wees:today.filter(x=>WHAT[x.what].wee).length,asked:today.filter(x=>x.why==="asked").length};
 }
 function todayCounts2(){
-  const t=dstr(new Date()), today=log.filter(x=>x.kind==="trip"&&x.date===t);
+  const t=dstr(new Date()), today=log.filter(x=>x.kind==="trip"&&x.date===t&&!x.demo);
   return {prompted:today.filter(x=>x.why!=="accident"&&x.why!=="asked"&&x.what!=="nothing").length,
     self:today.filter(x=>x.why==="asked"&&x.what!=="nothing").length,undies:today.filter(x=>x.wearing==="underwear").length};
 }

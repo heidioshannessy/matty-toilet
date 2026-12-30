@@ -135,6 +135,9 @@ h2.q{font-size:28px;line-height:1.15;margin:4px 0 0;text-wrap:balance}
 .me{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px}
 .me b{color:var(--ink)}
 .linkbtn{border:0;background:none;color:var(--brand);font-weight:700;text-decoration:underline;cursor:pointer;padding:4px}
+.bsi{width:74px;height:36px;flex:0 0 74px;fill:#8B5A2B}.bsi .ln{stroke:#8B5A2B}
+.choice.bs{min-height:64px;padding:10px 14px}.choice.bs b{font-size:16px}
+.choice[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;z-index:20;max-width:calc(100% - 32px)}
 @media (prefers-reduced-motion: no-preference){.choice,.big,.btn{transition:transform .08s ease}.screen{animation:in .18s ease-out}@keyframes in{from{opacity:.85;transform:translateY(4px)}to{opacity:1;transform:none}}}
 </style>
@@ -153,10 +156,10 @@ h2.q{font-size:28px;line-height:1.15;margin:4px 0 0;text-wrap:balance}
 const RENEE = "0422 457 363";
 const LEVELS = {1:{min:90,label:"90 min"},2:{min:100,label:"100 min"},3:{min:120,label:"120 min"},4:{min:null,label:"Renee confirms"}};
 const WHY = {
-  timer:{e:"⏰",t:"Timer rang",s:"Scheduled sit",v:"⏰ Timer"},
-  asked:{e:"🙋",t:"Matty asked",s:"Sign or PLQ",v:"🙋 Matty asked"},
-  wake:{e:"🌅",t:"Woke up / poo signs",s:"Poo sit",v:"🌅 Wake-up / poo signs"},
-  accident:{e:"⚠️",t:"Accident",s:"Wet or soiled",v:"⚠️ Accident"}
+  timer:{e:"⏰",t:"Prompted",s:"Timer or staff took him",v:"⏰ Prompted (timer/staff)"},
+  asked:{e:"🙋",t:"Matty asked",s:"Self-initiated: sign or PLQ",v:"🙋 Self-initiated (Matty asked)"},
+  wake:{e:"🌅",t:"Prompted poo sit",s:"Woke up / poo signs",v:"🌅 Prompted (wake-up / poo signs)"},
+  accident:{e:"⚠️",t:"Accident",s:"Found wet or soiled",v:"⚠️ Accident"}
 };
 const WHAT = {
   wee:{e:"💧",t:"Wee",v:"💧 Wee",ok:true,wee:true},
@@ -166,6 +169,36 @@ const WHAT = {
   small:{e:"⚠️",t:"Small accident",v:"⚠️ Small accident",acc:true},
   big:{e:"🚨",t:"Big accident",v:"🚨 Big accident",acc:true}
 };
+
+const ACCTYPE = {
+  wee:{e:"💧",t:"Wee",s:"Wet",v:"💧 Wee"},
+  poo:{e:"💩",t:"Poo",s:"Soiled",v:"💩 Poo"},
+  both:{e:"💧💩",t:"Wee + poo",s:"Wet and soiled",v:"💧💩 Wee + poo"}
+};
+// Bristol Stool Form Scale (Lewis & Heaton, 1997) — used by GPs and continence nurses
+const BRISTOL = {
+  1:{t:"Separate hard lumps",s:"Like nuts, hard to pass",g:"Constipated"},
+  2:{t:"Lumpy sausage",s:"Sausage-shaped but lumpy",g:"Constipated"},
+  3:{t:"Sausage with cracks",s:"Cracks on the surface",g:"Normal"},
+  4:{t:"Smooth soft sausage",s:"Like a snake, smooth",g:"Normal"},
+  5:{t:"Soft blobs",s:"Clear edges, passed easily",g:"Lacking fibre"},
+  6:{t:"Mushy, fluffy pieces",s:"Ragged edges",g:"Loose"},
+  7:{t:"Watery",s:"No solid pieces, all liquid",g:"Diarrhoea"}
+};
+const BSVG = {
+  1:'<circle cx="14" cy="20" r="6"/><circle cx="30" cy="16" r="6"/><circle cx="46" cy="22" r="6"/><circle cx="62" cy="17" r="6"/>',
+  2:'<rect x="6" y="11" width="62" height="16" rx="8"/><circle cx="18" cy="11" r="5"/><circle cx="34" cy="10" r="5"/><circle cx="50" cy="11" r="5"/><circle cx="26" cy="27" r="5"/><circle cx="44" cy="27" r="5"/>',
+  3:'<rect x="6" y="11" width="62" height="16" rx="8"/><path d="M20 11v6M32 11v7M44 11v6M56 11v5M26 27v-5M50 27v-5" stroke="#fff" stroke-width="2"/>',
+  4:'<path d="M8 22 Q20 8 36 18 T66 16" stroke-width="12" fill="none" stroke-linecap="round" class="ln"/>',
+  5:'<ellipse cx="16" cy="20" rx="9" ry="7"/><ellipse cx="38" cy="16" rx="9" ry="7"/><ellipse cx="60" cy="21" rx="9" ry="7"/>',
+  6:'<path d="M6 24 q4-12 10-4 q4-10 10 0 q4-9 10 1 q5-11 10-1 q5-9 10 2 q4-8 9 4 z"/>',
+  7:'<path d="M6 22 q8-10 16 0 t16 0 t16 0 t16 0" stroke-width="5" fill="none" class="ln"/><ellipse cx="38" cy="28" rx="30" ry="4" opacity=".5"/>'
+};
+const SIZE = {small:{e:"🔹",t:"Small",s:"Smear or less than a tablespoon"},medium:{e:"🔷",t:"Medium",s:"About a palm-full"},large:{e:"🟦",t:"Large",s:"More than a palm, or a full pull-up"}};
+const PLACE = ["Home – Connells Point","Vincentia","In the car","School","CDNI house","Community","Other"];
+const WEARING = {underwear:"🩲 Underwear",pullup:"🧷 Pull-up",nappy:"Nappy / pad"};
+const SUPPORT = ["Family (Maria/George)","Heidi","Kirk","CDNI staff","School staff","Other"];
+const WETITEMS = ["Clothes","Pull-up only","Underwear","Car seat","Bedding","Floor / furniture","Shoes / socks"];
 
 /* ---------- safe storage ---------- */
 const store = {
@@ -218,10 +251,10 @@ let level = store.get("level",1);
 if(!connected() && !log.length){
   const now=Date.now(), m=60000;
   log=[
-    mk({kind:"trip",why:"wake",what:"poo",reward:"yes",ts:now-245*m,initials:"Example worker",position:"yes",demo:true}),
-    mk({kind:"trip",why:"timer",what:"wee",reward:"yes",ts:now-150*m,initials:"Example worker",demo:true}),
-    mk({kind:"trip",why:"timer",what:"nothing",reward:"no",ts:now-62*m,initials:"Example worker",demo:true}),
-    mk({kind:"trip",why:"timer",what:"wee",reward:"yes",ts:now-44*m,initials:"Example worker",demo:true})
+    mk({kind:"trip",why:"wake",what:"poo",reward:"yes",ts:now-245*m,initials:"Example worker",position:"yes",place:"Home – Connells Point",wearing:"underwear",stoolType:4,stoolSize:"medium",demo:true}),
+    mk({kind:"trip",why:"timer",what:"wee",reward:"yes",ts:now-150*m,initials:"Example worker",place:"Home – Connells Point",wearing:"underwear",demo:true}),
+    mk({kind:"trip",why:"timer",what:"nothing",reward:"no",ts:now-62*m,initials:"Example worker",place:"Home – Connells Point",wearing:"underwear",demo:true}),
+    mk({kind:"trip",why:"timer",what:"wee",reward:"yes",ts:now-44*m,initials:"Example worker",place:"Home – Connells Point",wearing:"underwear",demo:true})
   ];
 }
 if(connected() && log.some(x=>x.demo)){log=log.filter(x=>!x.demo);save();}
@@ -265,6 +298,11 @@ function todayCounts(){
   const t=dstr(new Date()), today=log.filter(x=>x.kind==="trip"&&x.date===t);
   return {trips:today.length,acc:today.filter(x=>WHAT[x.what].acc).length,
     wees:today.filter(x=>WHAT[x.what].wee).length,asked:today.filter(x=>x.why==="asked").length};
+}
+function todayCounts2(){
+  const t=dstr(new Date()), today=log.filter(x=>x.kind==="trip"&&x.date===t);
+  return {prompted:today.filter(x=>x.why!=="accident"&&x.why!=="asked"&&x.what!=="nothing").length,
+    self:today.filter(x=>x.why==="asked"&&x.what!=="nothing").length,undies:today.filter(x=>x.wearing==="underwear").length};
 }
 function stats(){
   const L=localStreaks(), T=todayCounts(), pending=log.some(x=>!x.sent&&!x.demo);
@@ -310,7 +348,18 @@ async function sync(){
 function toRow(e){
   if(e.kind==="level") return {id:e.id,kind:"level",date:e.date,time:e.time,level:e.level,initials:e.initials,note:e.note,device:dev()};
   if(e.kind==="daily") return {id:e.id,kind:"daily",date:e.date,time:e.time,osmalax:e.osmalax==="yes"?"✅ Yes":"❌ No",drinks:e.drinks,level:e.level,initials:e.initials,note:e.note,device:dev()};
-  return {id:e.id,kind:"trip",ts:e.ts,date:e.date,time:e.time,shift:e.shift,why:WHY[e.why].v,what:WHAT[e.what].v,reward:e.reward==="yes"?"⭐ Yes":"✋ No",level:e.level,initials:e.initials,note:e.note,check:check(e),device:dev(),position:e.position==="yes"?"✅ Yes":e.position==="no"?"❌ Not quite":""};
+  return {id:e.id,kind:"trip",ts:e.ts,date:e.date,time:e.time,shift:e.shift,why:WHY[e.why].v,what:WHAT[e.what].v,
+    wee:outcome(e,"wee"),poo:outcome(e,"poo"),accidentType:e.accType?ACCTYPE[e.accType].v:"",
+    stoolType:e.stoolType?("Type "+e.stoolType+" – "+BRISTOL[e.stoolType].t):"",stoolSize:e.stoolSize?SIZE[e.stoolSize].t:"",stoolNotes:(e.stoolExtra||[]).join(", "),
+    place:e.place||"",wearing:e.wearing?WEARING[e.wearing]:"",supportBy:e.supportBy||"",wetSoiled:(e.wetItems||[]).join(", "),finishedOnToilet:e.finished==="yes"?"Yes":e.finished==="no"?"No":"",reward:e.reward==="yes"?"⭐ Yes":"✋ No",level:e.level,initials:e.initials,note:e.note,check:check(e),device:dev(),position:e.position==="yes"?"✅ Yes":e.position==="no"?"❌ Not quite":""};
+}
+// Wee / Poo column: Prompted, Self-initiated or Accident (blank if it didn't happen)
+function outcome(e,kind){
+  if(e.kind!=="trip") return "";
+  if(e.why==="accident"){const a=e.accType||"";return (a===kind||a==="both")?"⚠️ Accident":""}
+  const did = kind==="wee" ? (e.what==="wee"||e.what==="both") : (e.what==="poo"||e.what==="both");
+  if(!did) return "";
+  return e.why==="asked" ? "🙋 Self-initiated" : "✅ Prompted";
 }
 function dev(){let d=store.get("device","");if(!d){d="phone-"+Math.random().toString(36).slice(2,6);store.set("device",d)}return d}
 window.addEventListener("online",()=>{sync();render()});
@@ -355,6 +404,8 @@ function homeView(){
     +'<div class="stat'+(st.streak>=3?' good':'')+'"><div class="n">'+st.streak+'</div><div class="l">wees in a row<br>(3 = level up)</div></div>'
     +'<div class="stat'+(st.goal1>=10?' good':'')+'"><div class="n">'+Math.min(st.goal1,10)+'/10</div><div class="l">Goal 1<br>timer wees</div></div>'
     +'<div class="stat'+(st.acc>5?' bad':'')+'"><div class="n">'+st.acc+'</div><div class="l">accidents<br>today</div></div></div>';
+  const T2=todayCounts2();
+  h+='<div class="stats"><div class="stat good"><div class="n">'+T2.prompted+'</div><div class="l">prompted<br>today</div></div><div class="stat good"><div class="n">'+T2.self+'</div><div class="l">self-initiated<br>today</div></div><div class="stat"><div class="n">'+T2.undies+'</div><div class="l">entries in<br>underwear</div></div></div>';
   h+='<button class="big alt" id="b-sit"><span class="e">🚽</span><span><b>How Matty sits for a poo</b><span>Picture guide — feet on the stool</span></span></button>';
   h+='<button class="big alt" id="b-daily"><span class="e">💊</span><span><b>Daily: Osmalax & drinks</b><span>Once a day, afternoon</span></span></button>';
   h+='<button class="big alt" id="b-hist"><span class="e">📋</span><span><b>Today on this phone</b><span>'+todayCounts().trips+' trips recorded</span></span></button>';
@@ -370,27 +421,36 @@ function homeView(){
     log.push(mk({kind:"level",level:level,initials:initials||"",note:"Moved up to Level "+level}));save();sync();toast("Now on Level "+level+" — "+LEVELS[level].label);render()};
 }
 
-function stepHead(n,total,back){
+function hasPoo(){if(!draft)return false;return draft.why==="accident"?(draft.accType==="poo"||draft.accType==="both"):(draft.what==="poo"||draft.what==="both")}
+function path(){
+  const p=["why"]; if(!draft||!draft.why) return p.concat(["what","who"]);
+  if(draft.why==="accident"){p.push("acctype","acc"); if(hasPoo())p.push("stool"); if(draft.what!=="big")p.push("finish"); if(draft.finished==="yes")p.push("reward");}
+  else{ if(draft.why==="wake")p.push("posture"); p.push("what"); if(hasPoo())p.push("stool"); if(draft.what&&draft.what!=="nothing")p.push("reward");}
+  p.push("who"); return p;
+}
+function prevOf(v){const p=path(),i=p.indexOf(v);return i>0?p[i-1]:null}
+function stepHead(v){
+  const p=path(); let n=p.indexOf(v)+1, total=p.length; if(n<1)n=1;
   let d='';for(let i=1;i<=total;i++) d+='<i class="'+(i<=n?'on':'')+'"></i>';
   return '<div class="top"><button class="iconbtn" id="b-back" aria-label="Back">←</button><div class="who"><div class="step"><span>Step '+n+' of '+total+'</span><span class="dots">'+d+'</span></div></div>'
     +'<button class="iconbtn" id="b-x" aria-label="Cancel">✕</button></div>';
 }
-function wire(back){$("#b-back").onclick=back;$("#b-x").onclick=()=>{draft=null;go("home")}}
+function wire(back){if(typeof back==="string"){const v=back;back=()=>{const pv=prevOf(v);if(pv)go(pv);else{draft=null;go("home")}}}$("#b-back").onclick=back;$("#b-x").onclick=()=>{draft=null;go("home")}}
 function choice(key,o,cls){return '<button class="choice '+(cls||'')+'" data-k="'+key+'"><span class="e">'+o.e+'</span><b>'+o.t+'</b>'+(o.s?'<small>'+o.s+'</small>':'')+'</button>'}
 
 function whyView(){
-  let h=stepHead(1,4)+'<h2 class="q">Why is Matty on the toilet?</h2><div class="grid">';
+  let h=stepHead("why")+'<h2 class="q">How did this toilet event start?</h2><div class="grid">';
   for(const k of ["timer","asked","wake","accident"]) h+=choice(k,WHY[k],k==="asked"?"ok":k==="accident"?"bad":"");
-  h+='</div><p class="hint">🙋 Matty asked = he used his sign or PLQ. That is Goal 2 — a big win!</p>';
+  h+='</div><p class="hint">⏰ Prompted = staff or the timer took him. 🙋 Matty asked = he used his sign or PLQ (Goal 2 — a big win!). ⚠️ Accident = he wet or soiled himself before getting to the toilet.</p>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
   wire(()=>{draft=null;go("home")});
-  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.why=b.dataset.k;go(draft.why==="accident"?"acc":draft.why==="wake"?"posture":"what")});
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.why=b.dataset.k;delete draft.what;delete draft.accType;delete draft.finished;go(draft.why==="accident"?"acctype":draft.why==="wake"?"posture":"what")});
 }
 function posture(){
-  let h=stepHead(2,5)+'<h2 class="q">Is Matty sitting like this?</h2>'+POSE+POSE_STEPS+'<div class="grid">'
+  let h=stepHead("posture")+'<h2 class="q">Is Matty sitting like this?</h2>'+POSE+POSE_STEPS+'<div class="grid">'
     +choice("yes",{e:"✅",t:"Yes",s:"All 3 are right"},"ok")+choice("no",{e:"🔄",t:"Not quite",s:"Fix it, or add a note"},"no")+'</div>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
-  wire(()=>go("why"));
+  wire("posture");
   app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.position=b.dataset.k;go("what")});
 }
 function howSit(){
@@ -401,61 +461,97 @@ function howSit(){
 }
 const off=()=>draft&&draft.why==="wake"?1:0;
 function whatView(){
-  let h=stepHead(2+off(),4+off())+'<h2 class="q">What happened on the toilet?</h2><div class="grid">';
+  let h=stepHead("what")+'<h2 class="q">What did he do on the toilet?</h2><div class="grid">';
   h+=choice("wee",WHAT.wee,"ok")+choice("poo",WHAT.poo,"ok")+choice("both",WHAT.both,"ok")+choice("nothing",WHAT.nothing,"no");
   h+='</div><p class="hint">He sits for 2–5 minutes. Music or a quiet toy is OK — no iPad until after the wee.</p>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
-  wire(()=>go(draft.why==="wake"?"posture":"why"));
+  wire("what");
   app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.what=b.dataset.k;
-    if(draft.what==="nothing"){draft.reward="no";go("who")}else go("reward")});
+    if(draft.what==="nothing"){draft.reward="no";go("who")}else go(hasPoo()?"stool":"reward")});
+}
+function accTypeView(){
+  let h=stepHead("acctype")+'<h2 class="q">What was the accident?</h2><div class="grid">';
+  h+=choice("wee",ACCTYPE.wee,"no")+choice("poo",ACCTYPE.poo,"no")+'<button class="choice wide bad" data-k="both"><span class="e">💧💩</span><span><b>Wee + poo</b><br><small>Wet and soiled</small></span></button>';
+  h+='</div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire("acctype");
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.accType=b.dataset.k;go("acc")});
 }
 function accView(){
-  let h=stepHead(2,4)+'<h2 class="q">How big was the accident?</h2><div class="grid">';
+  let h=stepHead("acc")+'<h2 class="q">How big was the accident?</h2><div class="grid">';
   h+=choice("small",{e:"⚠️",t:"Small",s:"A little bit"},"no")+choice("big",{e:"🚨",t:"Big",s:"Needs a full change"},"bad");
   h+='</div><div class="tip"><span class="e">🧼</span><div><b>Stay calm. No comments about the accident.</b>Big: clean and change him in the bathroom. Small: offer the toilet to see if he finishes.</div></div>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
-  wire(()=>go("why"));
-  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.what=b.dataset.k;
-    if(draft.what==="big"){draft.reward="no";go("who")}else go("finish")});
+  wire("acc");
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.what=b.dataset.k;delete draft.finished;
+    if(draft.what==="big")draft.reward="no";
+    go(hasPoo()?"stool":(draft.what==="big"?"who":"finish"))});
+}
+function stoolView(){
+  let h=stepHead("stool")+'<h2 class="q">What did the poo look like?</h2><p class="hint">Bristol Stool Chart — tap the closest match.</p><div class="list" id="f-bs">';
+  for(let k=1;k<=7;k++){const b=BRISTOL[k];h+='<button class="choice wide bs'+(draft.stoolType==k?' sel':'')+'" data-t="'+k+'" aria-pressed="'+(draft.stoolType==k)+'"><svg class="bsi" viewBox="0 0 74 36" aria-hidden="true">'+BSVG[k]+'</svg><span><b>Type '+k+' · '+b.t+'</b><br><small>'+b.s+' — '+b.g+'</small></span></button>'}
+  h+='</div><div class="field"><label>Size</label><div class="chips" id="f-sz">';
+  for(const k in SIZE) h+='<button class="chip" data-s="'+k+'" aria-pressed="'+(draft.stoolSize===k)+'">'+SIZE[k].e+' '+SIZE[k].t+'<small>'+SIZE[k].s+'</small></button>';
+  h+='</div></div><div class="field"><label>Anything else? (tap all that apply)</label><div class="chips" id="f-sx">';
+  for(const x of ["Blood","Mucus","Very smelly","Pain / straining","Smearing"]) h+='<button class="chip" data-x="'+x+'" aria-pressed="'+((draft.stoolExtra||[]).includes(x))+'">'+x+'</button>';
+  h+='</div></div><div class="row"><button class="btn" id="b-next">Next</button></div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire("stool");
+  app.querySelectorAll("#f-bs .choice").forEach(b=>b.onclick=()=>{draft.stoolType=+b.dataset.t;render()});
+  app.querySelectorAll("#f-sz .chip").forEach(b=>b.onclick=()=>{draft.stoolSize=b.dataset.s;render()});
+  app.querySelectorAll("#f-sx .chip").forEach(b=>b.onclick=()=>{const a=draft.stoolExtra=draft.stoolExtra||[];const x=b.dataset.x;const i=a.indexOf(x);if(i<0)a.push(x);else a.splice(i,1);render()});
+  const nx=$("#b-next"); nx.disabled=!(draft.stoolType&&draft.stoolSize);
+  nx.onclick=()=>{const p=path();go(p[p.indexOf("stool")+1])};
 }
 function finishView(){
-  let h=stepHead(3,4)+'<h2 class="q">Did he finish on the toilet?</h2><div class="grid">';
+  let h=stepHead("finish")+'<h2 class="q">Did he finish on the toilet?</h2><div class="grid">';
   h+=choice("yes",{e:"🚽",t:"Yes, he finished",s:"Give his reward!"},"ok")+choice("no",{e:"👖",t:"No",s:"Change him"},"no");
   h+='</div><p class="hint">Super Kids plan: if he finishes on the toilet after a small accident, still reward him.</p>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
-  wire(()=>go("acc"));
-  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{
+  wire("finish");
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.finished=b.dataset.k;
     if(b.dataset.k==="yes"){go("reward")}else{draft.reward="no";go("who")}});
 }
 function rewardView(){
-  let h=stepHead(3+off(),4+off())+'<div class="tip ok"><span class="e">⭐</span><div><b>Give his reward now</b>He chooses the iPad or iPod, for 10–20 minutes.</div></div>'
+  let h=stepHead("reward")+'<div class="tip ok"><span class="e">⭐</span><div><b>Give his reward now</b>He chooses the iPad or iPod, for 10–20 minutes.</div></div>'
     +'<h2 class="q">Did he get his reward?</h2><div class="grid">'
     +choice("yes",{e:"📱",t:"Yes",s:"iPad or iPod"},"ok")+choice("no",{e:"✋",t:"No",s:"Say why in the note"},"no")+'</div>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
-  wire(()=>go(draft.why==="accident"?"finish":"what"));
+  wire("reward");
   app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.reward=b.dataset.k;go("who")});
 }
 function whoView(){
   const noReward = draft.reward==="no" && (draft.what==="nothing"||draft.what==="big");
-  let h=stepHead(4+off(),4+off());
+  let h=stepHead("who");
   if(draft.what==="nothing") h+='<div class="tip no"><span class="e">🔁</span><div><b>No reward this time</b>Calm voice, no telling off. He goes back to his activity. Try again in '+(draft.why==="wake"?"15 min":"15–20 min")+'.</div></div>';
   if(draft.what==="big") h+='<div class="tip no"><span class="e">🧼</span><div><b>No reward for a big accident</b>Clean and change him, then carry on with the timer.</div></div>';
   h+='<h2 class="q">Check and save</h2>';
+  const chipRow=(id,label,opts,cur,multi)=>{let r='<div class="field"><label>'+label+'</label><div class="chips" id="'+id+'">';for(const [k,v] of opts){const on=multi?(cur||[]).includes(k):cur===k;r+='<button class="chip" data-v="'+esc(k)+'" aria-pressed="'+on+'">'+esc(v)+'</button>'}return r+'</div></div>'};
+  h+=chipRow("f-place","Where was he?",PLACE.map(x=>[x,x]),draft.place);
+  h+=chipRow("f-wear","What was he wearing at the time?",Object.entries(WEARING),draft.wearing);
+  h+=chipRow("f-sup","Who was supporting him?",SUPPORT.map(x=>[x,x]),draft.supportBy);
+  if(draft.why==="accident") h+=chipRow("f-wet","What got wet or soiled? (tap all)",WETITEMS.map(x=>[x,x]),draft.wetItems,true);
   h+=nameField();
   h+='<div class="field"><label>Level now</label><div class="chips" id="f-lvl">';
   for(const k of [1,2,3,4]) h+='<button class="chip" data-l="'+k+'" aria-pressed="'+(draft.level===k)+'">Level '+k+'<small>'+LEVELS[k].label+'</small></button>';
   h+='</div></div><div class="field"><label for="f-note">Note (only if something was different)</label><textarea id="f-note" maxlength="200" placeholder="Optional">'+esc(draft.note||"")+'</textarea></div>';
   h+='<div class="row"><button class="btn ghost" id="b-back2">Back</button><button class="btn" id="b-save">Save</button></div>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
-  const back=()=>go(draft.why==="accident"?(draft.what==="big"?"acc":(draft.reward==="yes"?"reward":"finish")):(draft.what==="nothing"?"what":"reward"));
+  const back=()=>go(prevOf("who")||"why");
   wire(back); $("#b-back2").onclick=back;
   app.querySelectorAll("#f-lvl .chip").forEach(b=>b.onclick=()=>{draft.level=+b.dataset.l;app.querySelectorAll("#f-lvl .chip").forEach(c=>c.setAttribute("aria-pressed",c===b))});
   const ini=$("#f-ini"), sv=$("#b-save");
-  const okIni=()=>{sv.disabled=!okName(ini.value)}; ini.oninput=okIni; okIni();
+  const okIni=()=>{sv.disabled=!(okName(ini.value)&&draft.place&&draft.wearing)};
+  const single=(id,key)=>app.querySelectorAll("#"+id+" .chip").forEach(b=>b.onclick=()=>{draft[key]=b.dataset.v;app.querySelectorAll("#"+id+" .chip").forEach(c=>c.setAttribute("aria-pressed",c===b));okIni()});
+  single("f-place","place");single("f-wear","wearing");single("f-sup","supportBy");
+  app.querySelectorAll("#f-wet .chip").forEach(b=>b.onclick=()=>{const a=draft.wetItems=draft.wetItems||[];const v=b.dataset.v,i=a.indexOf(v);if(i<0)a.push(v);else a.splice(i,1);b.setAttribute("aria-pressed",i<0)});
+  ini.oninput=okIni; okIni();
   sv.onclick=()=>{
     setName(ini.value);
     draft.note=$("#f-note").value.trim();
-    const e=mk({kind:"trip",why:draft.why,what:draft.what,reward:draft.reward,level:draft.level,initials,note:draft.note,position:draft.why==="wake"?(draft.position||""):""});
+    const e=mk({kind:"trip",why:draft.why,what:draft.what,reward:draft.reward,level:draft.level,initials,note:draft.note,position:draft.why==="wake"?(draft.position||""):"",
+      accType:draft.why==="accident"?draft.accType:"",stoolType:hasPoo()?draft.stoolType:"",stoolSize:hasPoo()?draft.stoolSize:"",stoolExtra:hasPoo()?(draft.stoolExtra||[]):[],
+      place:draft.place,wearing:draft.wearing,supportBy:draft.supportBy||"",wetItems:draft.why==="accident"?(draft.wetItems||[]):[],finished:draft.finished||""});
     if(draft.level!==level){level=draft.level;store.set("level",level)}
     log.push(e);save();sync();draft={saved:e};go("done");
   };
@@ -507,7 +603,7 @@ function histView(){
     const st=e.demo?'<span class="s demo">example</span>':e.sent?'<span class="s ok">✓ sent</span>':'<span class="s wait">⏳ waiting</span>';
     if(e.kind==="level") h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">🔼 Level '+e.level+'<small>Moved up · '+esc(e.initials)+'</small></span>'+st+'</div>';
     else if(e.kind==="daily") h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">💊 Daily check<small>Osmalax '+(e.osmalax==="yes"?"given":"not given")+(e.drinks?" · drinks "+e.drinks+" L":"")+' · '+esc(e.initials)+'</small></span>'+st+'</div>';
-    else h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">'+WHAT[e.what].e+' '+WHAT[e.what].t+'<small>'+WHY[e.why].t+' · '+(e.reward==="yes"?"⭐ reward":"no reward")+' · L'+e.level+(e.position?' · position '+(e.position==="yes"?"✓":"✗"):'')+' · '+esc(e.initials)+(check(e)!=="✓"?" · "+check(e):"")+'</small></span>'+st+'</div>';
+    else h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">'+(e.why==="accident"&&e.accType?ACCTYPE[e.accType].e+' '+ACCTYPE[e.accType].t+' accident ('+WHAT[e.what].t.replace(" accident","").toLowerCase()+')':WHAT[e.what].e+' '+WHAT[e.what].t)+'<small>'+(e.place?esc(e.place)+' · ':'')+(e.wearing?WEARING[e.wearing]+' · ':'')+(e.stoolType?'Bristol '+e.stoolType+' · ':'')+WHY[e.why].t+' · '+(e.reward==="yes"?"⭐ reward":"no reward")+' · L'+e.level+(e.position?' · position '+(e.position==="yes"?"✓":"✗"):'')+' · '+esc(e.initials)+(check(e)!=="✓"?" · "+check(e):"")+'</small></span>'+st+'</div>';
   }
   h+='</div>';
   if(connected()&&log.some(x=>!x.sent&&!x.demo)) h+='<button class="btn" id="b-sync">Send now</button>';
@@ -535,7 +631,7 @@ function settingsView(){
 }
 
 function render(){
-  ({home:homeView,posture:posture,howsit:howSit,why:whyView,what:whatView,acc:accView,finish:finishView,reward:rewardView,who:whoView,done:doneView,daily:dailyView,hist:histView,settings:settingsView}[view]||homeView)();
+  ({home:homeView,posture:posture,howsit:howSit,why:whyView,what:whatView,acctype:accTypeView,acc:accView,stool:stoolView,finish:finishView,reward:rewardView,who:whoView,done:doneView,daily:dailyView,hist:histView,settings:settingsView}[view]||homeView)();
 }
 render(); sync();
 setInterval(()=>{if(view==="home")render()},30000);

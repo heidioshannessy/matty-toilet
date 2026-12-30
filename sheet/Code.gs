@@ -1,130 +1,130 @@
 /**
- * Matty's Toilet Diary — Google Sheet receiver (Apps Script)
- * Version 2 (30/12/2026): adds Wee / Poo columns (Prompted, Self-initiated, Accident),
- * accident type, Bristol stool type, size, place, what he was wearing, who was supporting him,
- * and what got wet or soiled.
+ * Matty – Toilet Diary · Google Sheet script (Apps Script) · Version 2 (30/12/2026)
+ * Works with the existing tabs: Dashboard, Daily summary, Toilet Diary, Osmalax & handover, Level changes.
  *
- * HOW TO UPDATE (keeps the same web app link, so phones keep working):
- *  1. Open the Google Sheet → Extensions → Apps Script.
- *  2. Replace everything in Code.gs with this file. Check TEAM_KEY and the tab names below.
- *  3. Save → Deploy → Manage deployments → ✏️ Edit → Version: "New version" → Deploy.
- *  4. Run setup() once from the editor to add the new columns and the Summary tab.
+ * NEW IN VERSION 2
+ *  - Toilet Diary gets new columns on the right: Wee, Poo (✅ Prompted / 🙋 Self-initiated / ⚠️ Accident),
+ *    Accident type, Bristol stool type, Stool size, Stool notes, Where, Wearing, Supported by,
+ *    Wet / soiled, Finished on toilet, Poo position OK. Existing columns and rows are not touched.
+ *  - Daily summary gets prompted / self-initiated / accident counts for wee and poo, and underwear use.
+ *  - New "Accidents by supporter & place" tab (shows how many happened with CDNI, family, school, etc.).
+ *  - Accident rows are shaded red, self-initiated rows green.
+ *  - "Today" is always Sydney time (resets at midnight AEST/AEDT).
  *
- * Columns are matched by their header name, so existing columns and data are kept and the
- * new columns are added on the right of each tab.
+ * HOW TO UPDATE (the web app link stays the same, so phones keep working)
+ *  1. Open the Sheet → Extensions → Apps Script.
+ *  2. In the OLD code, find the team key (the text the phones use as "Team key") and copy it.
+ *  3. Select all the old code, delete it, and paste this file in. Put the key in TEAM_KEY below.
+ *  4. Save. Run setup() once (choose setup in the toolbar, click Run, allow access).
+ *  5. Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy.
  */
 
-const TEAM_KEY = 'PUT-THE-SAME-TEAM-KEY-AS-BEFORE-HERE';
+const TEAM_KEY = 'PASTE-THE-EXISTING-TEAM-KEY-HERE';
 const TZ = 'Australia/Sydney';
-const TABS = { trip: 'Toilet log', daily: 'Daily check', level: 'Level changes' };
+const RENEE = '0422 457 363';
+const TABS = { trip: 'Toilet Diary', daily: 'Osmalax & handover', level: 'Level changes',
+               dash: 'Dashboard', summary: 'Daily summary', who: 'Accidents by supporter & place' };
 
+// [field sent by the app, column header in the Sheet]
 const HEADERS = {
   trip: [
-    ['id','Entry ID'],['date','Date'],['time','Time'],['shift','Shift'],
-    ['why','How it started'],['what','Result'],
-    ['wee','Wee'],['poo','Poo'],['accidentType','Accident type'],
-    ['stoolType','Bristol stool type'],['stoolSize','Stool size'],['stoolNotes','Stool notes'],
-    ['place','Where'],['wearing','Wearing'],['supportBy','Supported by'],['wetSoiled','Wet / soiled'],
-    ['finishedOnToilet','Finished on toilet'],['position','Poo position OK'],
-    ['reward','Reward'],['level','Level'],['check','Plan check'],
-    ['initials','Recorded by'],['note','Note'],['device','Phone'],['ts','Timestamp (ms)'],['received','Received']
+    ['id','ID'],['date','Date'],['time','Time'],['shift','Shift'],['why','Why he sat'],['what','What happened'],
+    ['reward','Reward'],['level','Level'],['initials','Initials'],['note','Notes'],['check','Check'],
+    ['streak','Wees in a row (this level)'],['goal1','Goal 1: timer wees in a row'],['received','Received'],['device','Phone'],
+    // new in version 2
+    ['wee','Wee'],['poo','Poo'],['accidentType','Accident type'],['stoolType','Bristol stool type'],
+    ['stoolSize','Stool size'],['stoolNotes','Stool notes'],['place','Where'],['wearing','Wearing'],
+    ['supportBy','Supported by'],['wetSoiled','Wet / soiled'],['finishedOnToilet','Finished on toilet'],
+    ['position','Poo position OK'],['ts','Timestamp (ms)']
   ],
-  daily: [['id','Entry ID'],['date','Date'],['time','Time'],['osmalax','Osmalax given'],['drinks','Drinks (L)'],
-          ['level','Level'],['initials','Recorded by'],['note','Note'],['device','Phone'],['received','Received']],
-  level: [['id','Entry ID'],['date','Date'],['time','Time'],['level','New level'],['initials','Recorded by'],
-          ['note','Note'],['device','Phone'],['received','Received']]
+  daily: [['id','ID'],['date','Date'],['time','Time'],['osmalax','Osmalax given?'],['drinks','Drinks today (L)'],
+          ['level','Level'],['initials','Initials'],['note','Handover notes'],['received','Received'],['device','Phone']],
+  level: [['id','ID'],['date','Date'],['time','Time'],['level','New level'],['initials','Initials'],['note','Note'],
+          ['received','Received'],['device','Phone']]
 };
 
-/* ---------------- web app ---------------- */
+/* ================= web app ================= */
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     if (body.key !== TEAM_KEY) return out({ ok: false, error: 'Wrong team key' });
-    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    const lock = LockService.getScriptLock(); lock.waitLock(25000);
     const saved = [];
     try {
       const seen = existingIds();
       (body.entries || []).forEach(r => {
         const kind = r.kind === 'daily' ? 'daily' : r.kind === 'level' ? 'level' : 'trip';
-        if (!r.id || seen.has(r.id)) { if (r.id) saved.push(r.id); return; }  // already in the Sheet
+        if (!r.id) return;
+        if (seen.has(r.id)) { saved.push(r.id); return; }          // already saved earlier
         appendRow(kind, r); saved.push(r.id); seen.add(r.id);
       });
+      if (saved.length) refresh();
     } finally { lock.releaseLock(); }
     return out({ ok: true, saved: saved });
   } catch (err) { return out({ ok: false, error: String(err) }); }
 }
 
 function doGet(e) {
-  const p = e.parameter || {};
+  const p = (e && e.parameter) || {};
   if (p.action === 'status') {
     if (p.key !== TEAM_KEY) return out({ ok: false, error: 'Wrong team key' });
     return out(Object.assign({ ok: true }, status()));
   }
   return out({ ok: true, app: "Matty's Toilet Diary", version: 2 });
 }
-
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-/* ---------------- sheet helpers ---------------- */
-function tab(kind) {
-  const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(TABS[kind]);
-  if (!sh) sh = ss.insertSheet(TABS[kind]);
-  ensureHeaders(sh, HEADERS[kind]);
-  return sh;
-}
+/* ================= writing rows ================= */
+function sheet(name) { const ss = SpreadsheetApp.getActive(); return ss.getSheetByName(name) || ss.insertSheet(name); }
 
-// add any missing header on the right; never moves or deletes existing columns
 function ensureHeaders(sh, defs) {
   const lastCol = Math.max(sh.getLastColumn(), 1);
   const have = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
-  const empty = have.every(h => !h);
   const want = defs.map(d => d[1]);
-  const missing = want.filter(h => have.indexOf(h) < 0);
-  if (empty) {
-    sh.getRange(1, 1, 1, want.length).setValues([want]);
-  } else if (missing.length) {
-    sh.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
+  if (have.every(h => !h)) { sh.getRange(1, 1, 1, want.length).setValues([want]); }
+  else {
+    const missing = want.filter(h => have.indexOf(h) < 0);
+    if (missing.length) {
+      sh.getRange(1, lastCol + 1, 1, missing.length).setValues([missing])
+        .setFontWeight('bold').setBackground('#8655C6').setFontColor('#FFFFFF').setWrap(true);
+    }
   }
-  const hdr = sh.getRange(1, 1, 1, sh.getLastColumn());
-  hdr.setFontWeight('bold').setBackground('#8655C6').setFontColor('#FFFFFF').setWrap(true);
   sh.setFrozenRows(1);
 }
 
 function headerMap(sh) {
-  const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-  const m = {}; h.forEach((v, i) => { if (v) m[v] = i; });
+  const w = Math.max(sh.getLastColumn(), 1);
+  const h = sh.getRange(1, 1, 1, w).getValues()[0].map(String);
+  const m = {}; h.forEach((v, i) => { if (v && !(v in m)) m[v] = i; });
   return { width: h.length, map: m };
 }
 
 function appendRow(kind, r) {
-  const sh = tab(kind), hm = headerMap(sh);
-  const row = new Array(hm.width).fill('');
-  r.received = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+  const sh = sheet(TABS[kind]); ensureHeaders(sh, HEADERS[kind]);
+  const hm = headerMap(sh), row = new Array(hm.width).fill('');
+  r.received = Utilities.formatDate(new Date(), TZ, 'MM/dd/yyyy HH:mm:ss');
   HEADERS[kind].forEach(([key, title]) => {
     if (title in hm.map && r[key] !== undefined && r[key] !== null) row[hm.map[title]] = r[key];
   });
-  sh.appendRow(row);
-  colourRow(sh, sh.getLastRow(), hm, kind);
-}
-
-function colourRow(sh, rowNum, hm, kind) {
-  if (kind !== 'trip') return;
-  const vals = sh.getRange(rowNum, 1, 1, hm.width).getValues()[0];
-  const wee = String(vals[hm.map['Wee']] || ''), poo = String(vals[hm.map['Poo']] || '');
-  let bg = null;
-  if (/Accident/.test(wee + poo)) bg = '#FCE6E4';
-  else if (/Self-initiated/.test(wee + poo)) bg = '#E4F5E8';
-  if (bg) sh.getRange(rowNum, 1, 1, hm.width).setBackground(bg);
+  const n = sh.getLastRow() + 1;
+  ['Date', 'Time'].forEach(h => { if (h in hm.map) sh.getRange(n, hm.map[h] + 1).setNumberFormat('@'); });  // keep date/time as text
+  sh.getRange(n, 1, 1, hm.width).setValues([row]);
+  if (kind === 'trip') {
+    const st = status();
+    if ('Wees in a row (this level)' in hm.map) sh.getRange(n, hm.map['Wees in a row (this level)'] + 1).setValue(st.streak);
+    if ('Goal 1: timer wees in a row' in hm.map) sh.getRange(n, hm.map['Goal 1: timer wees in a row'] + 1).setValue(st.goal1);
+    const both = String(r.wee || '') + String(r.poo || '') + String(r.what || '');
+    if (/Accident|accident/.test(both)) sh.getRange(n, 1, 1, hm.width).setBackground('#FCE6E4');
+    else if (/Self-initiated|asked/.test(String(r.wee || '') + String(r.poo || '') + String(r.why || ''))) sh.getRange(n, 1, 1, hm.width).setBackground('#E4F5E8');
+  }
 }
 
 function existingIds() {
   const ids = new Set();
-  Object.keys(TABS).forEach(k => {
+  ['trip', 'daily', 'level'].forEach(k => {
     const sh = SpreadsheetApp.getActive().getSheetByName(TABS[k]);
     if (!sh || sh.getLastRow() < 2) return;
-    const hm = headerMap(sh), c = hm.map['Entry ID'];
-    if (c === undefined) return;
+    const c = headerMap(sh).map['ID']; if (c === undefined) return;
     sh.getRange(2, c + 1, sh.getLastRow() - 1, 1).getValues().forEach(v => { if (v[0]) ids.add(String(v[0])); });
   });
   return ids;
@@ -139,72 +139,123 @@ function rows(kind) {
   });
 }
 
-/* ---------------- status for the phones (same rules as the app) ---------------- */
+/* ================= reading entries (old and new rows) ================= */
+function fmtDate(d) { return d instanceof Date ? Utilities.formatDate(d, TZ, 'yyyy-MM-dd') : String(d || ''); }
+function fmtTime(t) { return t instanceof Date ? Utilities.formatDate(t, TZ, 'HH:mm') : String(t || ''); }
+function tsOf(r) {
+  const ms = +r['Timestamp (ms)']; if (ms) return ms;
+  const d = fmtDate(r['Date']), t = fmtTime(r['Time']) || '00:00';
+  try { return Utilities.parseDate(d + ' ' + t, TZ, 'yyyy-MM-dd HH:mm').getTime(); } catch (e) { return 0; }
+}
+function trip(r) {
+  const why = String(r['Why he sat'] || ''), what = String(r['What happened'] || '');
+  const acc = /accident/i.test(what), nothing = /Nothing/.test(what);
+  const weeOK = /wee/i.test(what) && !acc, pooOK = /poo/i.test(what) && !acc;
+  const asked = /asked|Self-initiated/i.test(why), wake = /wake/i.test(why), timer = /Timer|Prompted \(timer/i.test(why);
+  // Wee / Poo outcome: use the new columns when present, otherwise work it out from older rows
+  let wee = String(r['Wee'] || ''), poo = String(r['Poo'] || '');
+  if (!wee && weeOK) wee = asked ? '🙋 Self-initiated' : '✅ Prompted';
+  if (!poo && pooOK) poo = asked ? '🙋 Self-initiated' : '✅ Prompted';
+  if (acc && !wee && !poo && !r['Accident type']) wee = '⚠️ Accident';            // old accident rows: type unknown
+  return { ts: tsOf(r), date: fmtDate(r['Date']), level: +r['Level'] || 0, why, what, acc, nothing, weeOK, pooOK,
+           asked, wake, timer, wee, poo, small: /Small/.test(what), big: /Big/.test(what),
+           wearing: String(r['Wearing'] || ''), place: String(r['Where'] || ''), sup: String(r['Supported by'] || ''),
+           check: String(r['Check'] || '') };
+}
+
+/* ================= status (same rules as the app) ================= */
 function status() {
-  const trips = rows('trip').map(r => ({ type: 'trip', ts: +r['Timestamp (ms)'] || 0, r: r }));
-  const lv = rows('level').map(r => ({ type: 'level', ts: tsOf(r['Date'], r['Time']), level: +r['New level'] }));
-  const all = trips.concat(lv).sort((a, b) => a.ts - b.ts);
+  const T = rows('trip').map(trip);
+  const L = rows('level').map(r => ({ lvl: true, ts: tsOf(r), level: +r['New level'] || 0 }));
+  const all = T.concat(L).sort((a, b) => a.ts - b.ts);
   let level = 1, streak = 0, goal1 = 0, prevL = null, lastWeeTs = null, lastRetryTs = null;
   all.forEach(x => {
-    if (x.type === 'level') { level = x.level || level; streak = 0; prevL = level; return; }
-    const r = x.r, L = +r['Level'] || level, why = String(r['How it started']), res = String(r['Result']);
-    const wee = /Wee/.test(res) && !/accident/i.test(res), acc = /accident/i.test(res);
-    const nothing = /Nothing/.test(res), wake = /wake/i.test(why), timer = /Prompted \(timer|Timer/.test(why);
-    const lvlChg = prevL != null && L !== prevL;
-    if (wee) streak = lvlChg ? 1 : streak + 1; else if (acc || (nothing && !wake) || lvlChg) streak = 0;
-    if (timer && wee) goal1++; else if (acc || (timer && nothing)) goal1 = 0;
-    if (wee || acc) lastWeeTs = x.ts; if (nothing && !wake) lastRetryTs = x.ts;
-    prevL = L; level = L;
+    if (x.lvl) { level = x.level || level; streak = 0; prevL = level; return; }
+    const lv = x.level || level, chg = prevL != null && lv !== prevL;
+    if (x.weeOK) streak = chg ? 1 : streak + 1; else if (x.acc || (x.nothing && !x.wake) || chg) streak = 0;
+    if (x.timer && x.weeOK) goal1++; else if (x.acc || (x.timer && x.nothing)) goal1 = 0;
+    if (x.weeOK || x.acc) lastWeeTs = x.ts; if (x.nothing && !x.wake) lastRetryTs = x.ts;
+    prevL = lv; level = lv;
   });
-  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  const t = trips.filter(x => fmtDate(x.r['Date']) === today).map(x => x.r);
-  return {
-    level: level, streak: streak, goal1: goal1,
-    tripsToday: t.length,
-    accidentsToday: t.filter(r => /accident/i.test(String(r['Result']))).length,
-    askedToday: t.filter(r => /Self-initiated|asked/i.test(String(r['How it started']))).length,
-    lastWeeTs: lastWeeTs, lastRetryTs: lastRetryTs
-  };
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), t = T.filter(x => x.date === today);
+  return { level, streak, goal1, lastWeeTs, lastRetryTs,
+    tripsToday: t.length, accidentsToday: t.filter(x => x.acc).length, askedToday: t.filter(x => x.asked).length,
+    askedAll: T.filter(x => x.asked && !x.nothing).length, poosAll: T.filter(x => x.pooOK).length,
+    toCheck: T.filter(x => x.check && x.check !== '✓').length, all: T };
 }
-function fmtDate(d) { return d instanceof Date ? Utilities.formatDate(d, TZ, 'yyyy-MM-dd') : String(d); }
-function tsOf(d, t) { try { return new Date(fmtDate(d) + 'T' + (t instanceof Date ? Utilities.formatDate(t, TZ, 'HH:mm') : String(t)) + ':00').getTime(); } catch (e) { return 0; } }
 
-/* ---------------- one-off setup: new columns + Summary tab ---------------- */
+/* ================= Dashboard, Daily summary, Accidents tab ================= */
+function refresh() {
+  const st = status();
+  // Dashboard (same layout as before)
+  const d = sheet(TABS.dash);
+  try {
+    d.getRange('A6').setValue(st.level); d.getRange('C6').setValue(st.streak);
+    d.getRange('E6').setValue(st.goal1); d.getRange('G6').setValue(st.accidentsToday);
+    d.getRange('A10').setValue(st.tripsToday); d.getRange('C10').setValue(st.askedAll);
+    d.getRange('E10').setValue(st.poosAll); d.getRange('G10').setValue(st.toCheck);
+    const togo = Math.max(0, 3 - st.streak);
+    d.getRange('A13').setValue(st.level >= 3 ? '🎉  Level 3 — ask Renee about Level 4'
+      : togo === 0 ? '🔼  3 wees in a row — move up to Level ' + (st.level + 1) + ' now'
+      : '🔼  Move up a level after 3 wees in a row  —  ' + togo + ' to go');
+    const g = Math.min(st.goal1, 10);
+    d.getRange('A14').setValue('●'.repeat(g) + '○'.repeat(10 - g) + '   ' + g + ' / 10 timer wees in a row (Goal 1)');
+    if (st.accidentsToday > 5) d.getRange('G7').setValue('🚩 more than 5 — call Renee ' + RENEE);
+    else d.getRange('G7').setValue('more than 5 = call Renee ' + RENEE);
+  } catch (e) {}
+
+  // Daily summary: last 30 days, Sydney time
+  const s = sheet(TABS.summary);
+  const head = ['Date','Trips','💧 Wees in toilet','💩 Poos in toilet','❌ Nothing','⚠️ Small accidents','🚨 Big accidents','🙋 Matty asked','Success','Alert',
+                '💧 Wee prompted','💧 Wee self-initiated','💧 Wee accidents','💩 Poo prompted','💩 Poo self-initiated','💩 Poo accidents','🩲 In underwear','🧷 In pull-up'];
+  const out = [head], now = new Date();
+  for (let i = 0; i < 30; i++) {
+    const day = new Date(now.getTime() - i * 864e5), key = Utilities.formatDate(day, TZ, 'yyyy-MM-dd');
+    const t = st.all.filter(x => x.date === key);
+    const c = f => t.filter(f).length;
+    const weeIn = c(x => x.weeOK), weeAcc = c(x => /Accident/.test(x.wee)), acc = c(x => x.acc);
+    out.push([Utilities.formatDate(day, TZ, 'EEE dd MMM yyyy'), t.length, weeIn, c(x => x.pooOK), c(x => x.nothing),
+      c(x => x.small), c(x => x.big), c(x => x.asked && !x.nothing),
+      (weeIn + weeAcc) ? Math.round(100 * weeIn / (weeIn + weeAcc)) + '% wees in toilet' : '',
+      acc > 5 ? '🚩 ' + acc + ' accidents — call Renee' : '',
+      c(x => /Prompted/.test(x.wee)), c(x => /Self-initiated/.test(x.wee)), weeAcc,
+      c(x => /Prompted/.test(x.poo)), c(x => /Self-initiated/.test(x.poo)), c(x => /Accident/.test(x.poo)),
+      c(x => /Underwear/i.test(x.wearing)), c(x => /Pull-up/i.test(x.wearing))]);
+  }
+  s.getRange(1, 1, Math.max(s.getMaxRows(), 31), Math.max(s.getMaxColumns(), head.length)).clearContent();
+  s.getRange(1, 1, out.length, head.length).setValues(out);
+  s.getRange(1, 1, 1, head.length).setFontWeight('bold').setWrap(true);
+  s.setFrozenRows(1);
+
+  // Accidents by supporter & place (all time)
+  const w = sheet(TABS.who); w.clear();
+  const accs = st.all.filter(x => x.acc);
+  const tbl = [['Accidents by who was supporting Matty', 'Wee', 'Poo', 'Total']];
+  ['Family (Maria/George)','Heidi','Kirk','CDNI staff','School staff','Other','Not recorded'].forEach(p => {
+    const a = accs.filter(x => (x.sup || 'Not recorded') === p);
+    tbl.push([p, a.filter(x => /Accident/.test(x.wee)).length, a.filter(x => /Accident/.test(x.poo)).length, a.length]);
+  });
+  tbl.push(['', '', '', '']); tbl.push(['Accidents by place', 'Wee', 'Poo', 'Total']);
+  ['Home – Connells Point','Vincentia','In the car','School','CDNI house','Community','Other','Not recorded'].forEach(p => {
+    const a = accs.filter(x => (x.place || 'Not recorded') === p);
+    tbl.push([p, a.filter(x => /Accident/.test(x.wee)).length, a.filter(x => /Accident/.test(x.poo)).length, a.length]);
+  });
+  tbl.push(['', '', '', '']); tbl.push(['All entries', 'Prompted', 'Self-initiated', 'Accident']);
+  tbl.push(['💧 Wee', st.all.filter(x => /Prompted/.test(x.wee)).length, st.all.filter(x => /Self-initiated/.test(x.wee)).length, st.all.filter(x => /Accident/.test(x.wee)).length]);
+  tbl.push(['💩 Poo', st.all.filter(x => /Prompted/.test(x.poo)).length, st.all.filter(x => /Self-initiated/.test(x.poo)).length, st.all.filter(x => /Accident/.test(x.poo)).length]);
+  w.getRange(1, 1, tbl.length, 4).setValues(tbl);
+  [1, 10, 20].forEach(r => w.getRange(r, 1, 1, 4).setFontWeight('bold').setBackground('#8655C6').setFontColor('#FFFFFF'));
+  w.setColumnWidth(1, 280);
+  w.getRange(tbl.length + 2, 1).setValue('Updated ' + Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') + ' (Sydney time). Rows recorded before 30/12/2026 have no supporter or place.');
+}
+
+/* ================= run once after pasting ================= */
 function setup() {
-  Object.keys(TABS).forEach(k => tab(k));
-  const ss = SpreadsheetApp.getActive();
-  let s = ss.getSheetByName('Summary'); if (!s) s = ss.insertSheet('Summary'); s.clear();
-  const T = "'" + TABS.trip + "'!";
-  const col = name => {               // A1 column letter of a header in the trip tab
-    const hm = headerMap(ss.getSheetByName(TABS.trip)); const n = hm.map[name] + 1;
-    let c = '', x = n; while (x > 0) { const m = (x - 1) % 26; c = String.fromCharCode(65 + m) + c; x = Math.floor((x - 1) / 26); } return c;
-  };
-  const W = T + col('Wee') + ':' + col('Wee'), P = T + col('Poo') + ':' + col('Poo');
-  const PL = T + col('Where') + ':' + col('Where'), WR = T + col('Wearing') + ':' + col('Wearing'), SB = T + col('Supported by') + ':' + col('Supported by');
-  const data = [
-    ['Matty – toileting summary (all entries)', '', ''],
-    ['', 'Wee', 'Poo'],
-    ['✅ Prompted', '=COUNTIF(' + W + ',"*Prompted*")', '=COUNTIF(' + P + ',"*Prompted*")'],
-    ['🙋 Self-initiated', '=COUNTIF(' + W + ',"*Self-initiated*")', '=COUNTIF(' + P + ',"*Self-initiated*")'],
-    ['⚠️ Accident', '=COUNTIF(' + W + ',"*Accident*")', '=COUNTIF(' + P + ',"*Accident*")'],
-    ['Accident rate', '=IFERROR(B5/SUM(B3:B5),0)', '=IFERROR(C5/SUM(C3:C5),0)'],
-    ['', '', ''],
-    ['Accidents by supporter', 'Accidents', ''],
-  ];
-  s.getRange(1, 1, data.length, 3).setFormulas(data.map(r => r.map(v => String(v))));
-  let r = data.length + 1;
-  ['Family (Maria/George)', 'Heidi', 'Kirk', 'CDNI staff', 'School staff', 'Other'].forEach(x => {
-    s.getRange(r, 1, 1, 2).setFormulas([[x, '=COUNTIFS(' + SB + ',"' + x + '",' + T + col('Result') + ':' + col('Result') + ',"*accident*")']]); r++;
-  });
-  r++; s.getRange(r, 1, 1, 2).setValues([['Accidents by place', 'Accidents']]); r++;
-  ['Home – Connells Point', 'Vincentia', 'In the car', 'School', 'CDNI house', 'Community', 'Other'].forEach(x => {
-    s.getRange(r, 1, 1, 2).setFormulas([[x, '=COUNTIFS(' + PL + ',"' + x + '",' + T + col('Result') + ':' + col('Result') + ',"*accident*")']]); r++;
-  });
-  r++; s.getRange(r, 1, 1, 2).setValues([['Wearing (all entries)', 'Entries']]); r++;
-  ['🩲 Underwear', '🧷 Pull-up', 'Nappy / pad'].forEach(x => {
-    s.getRange(r, 1, 1, 2).setFormulas([[x, '=COUNTIF(' + WR + ',"' + x + '")']]); r++;
-  });
-  s.getRange('A1').setFontWeight('bold').setFontSize(14);
-  s.getRange('B6:C6').setNumberFormat('0%');
-  s.setColumnWidth(1, 240);
+  ensureHeaders(sheet(TABS.trip), HEADERS.trip);
+  ensureHeaders(sheet(TABS.daily), HEADERS.daily);
+  ensureHeaders(sheet(TABS.level), HEADERS.level);
+  refresh();
+  // refresh the Dashboard and Daily summary just after midnight Sydney time, so "today" starts at 0
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'refresh').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('refresh').timeBased().atHour(0).nearMinute(5).everyDays(1).inTimezone(TZ).create();
 }

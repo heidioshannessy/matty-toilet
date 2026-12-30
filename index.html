@@ -261,10 +261,24 @@ if(connected() && log.some(x=>x.demo)){log=log.filter(x=>!x.demo);save();}
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function pad(n){return String(n).padStart(2,"0")}
-function dstr(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
-function tstr(d){return pad(d.getHours())+":"+pad(d.getMinutes())}
-function nice(ts){const d=new Date(ts);let h=d.getHours(),ap=h>=12?"pm":"am";h=h%12||12;return h+":"+pad(d.getMinutes())+" "+ap}
-function shiftOf(d){const h=d.getHours();return h>=6&&h<14?"AM":h>=14&&h<22?"PM":"Night"}
+// All dates and times use Sydney time (AEST/AEDT), whatever time zone the phone is set to,
+// so "today" counts go back to 0 at midnight Australian time.
+const AU_TZ="Australia/Sydney";
+let _fmt=null;
+function au(d){
+  d=d instanceof Date?d:new Date(d);
+  try{
+    _fmt=_fmt||new Intl.DateTimeFormat("en-AU",{timeZone:AU_TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    const o={};_fmt.formatToParts(d).forEach(p=>o[p.type]=p.value);
+    return {y:+o.year,m:+o.month,d:+o.day,H:+o.hour%24,M:+o.minute};
+  }catch(e){return {y:d.getFullYear(),m:d.getMonth()+1,d:d.getDate(),H:d.getHours(),M:d.getMinutes()}}
+}
+function dstr(d){const a=au(d);return a.y+"-"+pad(a.m)+"-"+pad(a.d)}
+function tstr(d){const a=au(d);return pad(a.H)+":"+pad(a.M)}
+function nice(ts){const a=au(ts);let h=a.H,ap=h>=12?"pm":"am";h=h%12||12;return h+":"+pad(a.M)+" "+ap}
+function shiftOf(d){const h=au(d).H;return h>=6&&h<14?"AM":h>=14&&h<22?"PM":"Night"}
+// re-draw the home screen as soon as the Sydney date changes (midnight reset)
+let _day=null;setInterval(()=>{const t=dstr(new Date());if(_day&&t!==_day&&typeof render==="function"&&view==="home")render();_day=t},20000);
 function mk(o){const d=new Date(o.ts||Date.now());return Object.assign({id:uid(),date:dstr(d),time:tstr(d),shift:shiftOf(d),level:level,note:"",sent:false},o,{ts:d.getTime()})}
 function save(){const cut=Date.now()-14*864e5;log=log.filter(x=>x.ts>cut||!x.sent);store.set("log",log)}
 

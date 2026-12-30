@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>DEMO – Matty Toilet Diary</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#8655C6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Matty Toilet">
+
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Layout: one-thumb phone app — a status header, one question per screen, big picture buttons in a 2-column grid */
+:root{
+  --bg:#FBF8FE; --surface:#FFFFFF; --ink:#2A1A36; --muted:#6F6380; --line:#E7DEF1;
+  --brand:#8655C6; --brand-2:#A57EDC; --brand-soft:#F2EBFB;
+  --ok:#1F7A3D; --ok-bg:#E4F5E8; --warn:#8F5A0B; --warn-bg:#FFF3DF; --bad:#A3241C; --bad-bg:#FCE6E4;
+  --font:"Atkinson Hyperlegible", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --r:18px; color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit}
+.app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 28px;gap:14px}
+/* header */
+.top{display:flex;align-items:center;gap:10px}
+.who{flex:1;min-width:0}
+.who h1{font-size:22px;margin:0;line-height:1.1;text-wrap:balance}
+.who p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;border:1.5px solid var(--line);background:var(--surface);white-space:nowrap}
+.pill.lvl{background:var(--brand);color:#fff;border-color:var(--brand)}
+.pill.sync-ok{color:var(--ok)} .pill.sync-wait{color:var(--warn);background:var(--warn-bg);border-color:transparent} .pill.sync-demo{color:var(--muted)}
+.iconbtn{border:0;background:transparent;font-size:24px;padding:6px;border-radius:12px;cursor:pointer}
+.iconbtn:focus-visible,.big:focus-visible,.choice:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--brand-2);outline-offset:2px}
+/* banners */
+.banner{border-radius:var(--r);padding:12px 14px;font-weight:700;display:flex;gap:10px;align-items:flex-start}
+.banner .e{font-size:22px;line-height:1}
+.banner.demo{background:var(--brand-soft);color:var(--ink);font-weight:400;font-size:15px}
+.banner.up{background:var(--ok-bg);color:var(--ok)}
+.banner.bad{background:var(--bad-bg);color:var(--bad)}
+.banner .sub{display:block;font-weight:400;color:var(--ink);font-size:15px;margin-top:2px}
+.banner .act{margin-top:8px}
+/* next toilet card */
+.next{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:16px;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
+.next .e{font-size:40px;grid-row:span 2}
+.next .k{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.next .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.next .h{grid-column:1/-1;color:var(--muted);font-size:14px;margin-top:6px}
+.next.due{border-color:var(--warn);background:var(--warn-bg)}
+.next.due .v{color:var(--warn)}
+/* big actions */
+.big{width:100%;border:0;border-radius:22px;padding:22px 18px;display:flex;align-items:center;gap:16px;cursor:pointer;text-align:left;background:var(--brand);color:#fff;box-shadow:0 6px 18px -8px rgba(134,85,198,.55)}
+.big .e{font-size:44px;line-height:1}
+.big b{display:block;font-size:22px}
+.big span{font-size:15px;opacity:.9}
+.big.alt{background:var(--surface);color:var(--ink);border:1.5px solid var(--line);box-shadow:none;padding:16px 18px}
+.big.alt .e{font-size:32px} .big.alt b{font-size:18px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:10px 8px;text-align:center}
+.stat .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .l{font-size:12.5px;color:var(--muted);line-height:1.2}
+.stat.bad{background:var(--bad-bg);border-color:transparent} .stat.bad .n{color:var(--bad)}
+.stat.good{background:var(--ok-bg);border-color:transparent} .stat.good .n{color:var(--ok)}
+/* wizard */
+.step{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.dots{display:flex;gap:6px}.dots i{width:9px;height:9px;border-radius:50%;background:var(--line);display:block}.dots i.on{background:var(--brand)}
+h2.q{font-size:28px;line-height:1.15;margin:4px 0 0;text-wrap:balance}
+.hint{color:var(--muted);margin:0;font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.choice{border:2px solid var(--line);background:var(--surface);border-radius:20px;padding:18px 10px 16px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;min-height:132px;justify-content:center;text-align:center}
+.choice .e{font-size:52px;line-height:1}
+.choice b{font-size:18px;line-height:1.15}
+.choice small{font-size:13px;color:var(--muted);line-height:1.2}
+.choice.wide{grid-column:1/-1;flex-direction:row;min-height:84px;justify-content:flex-start;padding:14px 18px;gap:16px;text-align:left}
+.choice.wide .e{font-size:40px}
+.choice.ok{border-color:var(--ok);background:var(--ok-bg)} .choice.no{border-color:var(--warn);background:var(--warn-bg)} .choice.bad{border-color:var(--bad);background:var(--bad-bg)}
+.choice:active{transform:scale(.98)}
+.tip{border-radius:var(--r);padding:14px 16px;background:var(--brand-soft);display:flex;gap:12px;align-items:flex-start}
+.tip .e{font-size:30px;line-height:1}
+.tip b{display:block}
+.tip.ok{background:var(--ok-bg)} .tip.ok b{color:var(--ok)}
+.tip.no{background:var(--warn-bg)} .tip.no b{color:var(--warn)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:700}
+.field input,.field textarea{font:inherit;font-size:20px;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);width:100%}
+.field textarea{font-size:17px;min-height:70px;resize:vertical}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--brand-2)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:2px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 14px;font-weight:700;cursor:pointer;min-width:64px;text-align:center}
+.chip small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.chip[aria-pressed="true"] small{color:#fff;opacity:.85}
+.row{display:flex;gap:10px}
+.btn{flex:1;border:0;border-radius:16px;padding:16px;font-size:19px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);flex:0 0 auto;padding:16px 18px}
+.btn:disabled{opacity:.45}
+/* done */
+.done{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:12px}
+.done .tick{width:96px;height:96px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;font-size:52px;font-weight:700}
+.done h2{margin:0;font-size:28px}
+.done .next{width:100%;text-align:left}
+/* list */
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.item .t{font-variant-numeric:tabular-nums;font-weight:700;min-width:62px}
+.item .w{min-width:0}
+.item .w small{display:block;color:var(--muted);font-size:13px}
+.item .s{font-size:13px;font-weight:700}
+.item .s.ok{color:var(--ok)} .item .s.wait{color:var(--warn)} .item .s.demo{color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:16px}
+.sec{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-top:6px}
+.foot{color:var(--muted);font-size:13px;text-align:center;margin-top:auto;padding-top:10px}
+.foot b{color:var(--ink)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;word-break:break-all}
+.pose{width:100%;max-width:380px;height:auto;display:block;margin:0 auto;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r)}
+.pose .obj{fill:var(--bg);stroke:var(--muted);stroke-width:2}
+.pose .stool{fill:var(--brand-soft);stroke:var(--brand-2);stroke-width:2}
+.pose .fig{stroke:var(--brand);stroke-linecap:round;fill:none}
+.pose .head{fill:var(--brand)}
+.pose .floor{stroke:var(--line);stroke-width:3}
+.pose .guide{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 5}
+.pose .badge{fill:var(--ok)} .pose .bt{fill:var(--surface);font:700 13px var(--font)}
+.pose .lbl{fill:var(--muted);font:700 11px var(--font)}
+.steps3{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.steps3 li{display:flex;gap:10px;align-items:center;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;font-weight:700}
+.steps3 li i{font-style:normal;flex:0 0 26px;height:26px;border-radius:50%;background:var(--ok);color:var(--surface);display:grid;place-items:center;font-size:14px}
+.src{font-size:12.5px;color:var(--muted);margin:0}
+.me{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px}
+.me b{color:var(--ink)}
+.linkbtn{border:0;background:none;color:var(--brand);font-weight:700;text-decoration:underline;cursor:pointer;padding:4px}
+.bsi{width:74px;height:36px;flex:0 0 74px;fill:#8B5A2B}.bsi .ln{stroke:#8B5A2B}
+.choice.bs{min-height:64px;padding:10px 14px}.choice.bs b{font-size:16px}
+.choice[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;z-index:20;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion: no-preference){.choice,.big,.btn{transition:transform .08s ease}.screen{animation:in .18s ease-out}@keyframes in{from{opacity:.85;transform:translateY(4px)}to{opacity:1;transform:none}}}
+</style>
+
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ============ Matty's Toilet Diary — offline-first app ============
+   Plan source: Super Kids Toilet Training Plan (commenced 25 Sep 2026), supervised by Renee Collins, BCBA.
+   Entries are kept on the phone and sent to the Google Sheet whenever there is internet. */
+(function(){
+"use strict";
+const RENEE = "0422 457 363";
+const LEVELS = {1:{min:90,label:"90 min"},2:{min:100,label:"100 min"},3:{min:120,label:"120 min"},4:{min:null,label:"Renee confirms"}};
+const WHY = {
+  timer:{e:"⏰",t:"Prompted",s:"Timer or staff took him",v:"⏰ Prompted (timer/staff)"},
+  asked:{e:"🙋",t:"Matty asked",s:"Self-initiated: sign or PLQ",v:"🙋 Self-initiated (Matty asked)"},
+  wake:{e:"🌅",t:"Prompted poo sit",s:"Woke up / poo signs",v:"🌅 Prompted (wake-up / poo signs)"},
+  accident:{e:"⚠️",t:"Accident",s:"Found wet or soiled",v:"⚠️ Accident"}
+};
+const WHAT = {
+  wee:{e:"💧",t:"Wee",v:"💧 Wee",ok:true,wee:true},
+  poo:{e:"💩",t:"Poo",v:"💩 Poo",ok:true},
+  both:{e:"💧💩",t:"Wee + poo",v:"💧💩 Wee + poo",ok:true,wee:true},
+  nothing:{e:"❌",t:"Nothing",v:"❌ Nothing",ok:false},
+  small:{e:"⚠️",t:"Small accident",v:"⚠️ Small accident",acc:true},
+  big:{e:"🚨",t:"Big accident",v:"🚨 Big accident",acc:true}
+};
+
+const ACCTYPE = {
+  wee:{e:"💧",t:"Wee",s:"Wet",v:"💧 Wee"},
+  poo:{e:"💩",t:"Poo",s:"Soiled",v:"💩 Poo"},
+  both:{e:"💧💩",t:"Wee + poo",s:"Wet and soiled",v:"💧💩 Wee + poo"}
+};
+// Bristol Stool Form Scale (Lewis & Heaton, 1997) — used by GPs and continence nurses
+const BRISTOL = {
+  1:{t:"Separate hard lumps",s:"Like nuts, hard to pass",g:"Constipated"},
+  2:{t:"Lumpy sausage",s:"Sausage-shaped but lumpy",g:"Constipated"},
+  3:{t:"Sausage with cracks",s:"Cracks on the surface",g:"Normal"},
+  4:{t:"Smooth soft sausage",s:"Like a snake, smooth",g:"Normal"},
+  5:{t:"Soft blobs",s:"Clear edges, passed easily",g:"Lacking fibre"},
+  6:{t:"Mushy, fluffy pieces",s:"Ragged edges",g:"Loose"},
+  7:{t:"Watery",s:"No solid pieces, all liquid",g:"Diarrhoea"}
+};
+const BSVG = {
+  1:'<circle cx="14" cy="20" r="6"/><circle cx="30" cy="16" r="6"/><circle cx="46" cy="22" r="6"/><circle cx="62" cy="17" r="6"/>',
+  2:'<rect x="6" y="11" width="62" height="16" rx="8"/><circle cx="18" cy="11" r="5"/><circle cx="34" cy="10" r="5"/><circle cx="50" cy="11" r="5"/><circle cx="26" cy="27" r="5"/><circle cx="44" cy="27" r="5"/>',
+  3:'<rect x="6" y="11" width="62" height="16" rx="8"/><path d="M20 11v6M32 11v7M44 11v6M56 11v5M26 27v-5M50 27v-5" stroke="#fff" stroke-width="2"/>',
+  4:'<path d="M8 22 Q20 8 36 18 T66 16" stroke-width="12" fill="none" stroke-linecap="round" class="ln"/>',
+  5:'<ellipse cx="16" cy="20" rx="9" ry="7"/><ellipse cx="38" cy="16" rx="9" ry="7"/><ellipse cx="60" cy="21" rx="9" ry="7"/>',
+  6:'<path d="M6 24 q4-12 10-4 q4-10 10 0 q4-9 10 1 q5-11 10-1 q5-9 10 2 q4-8 9 4 z"/>',
+  7:'<path d="M6 22 q8-10 16 0 t16 0 t16 0 t16 0" stroke-width="5" fill="none" class="ln"/><ellipse cx="38" cy="28" rx="30" ry="4" opacity=".5"/>'
+};
+const SIZE = {small:{e:"🔹",t:"Small",s:"Smear or less than a tablespoon"},medium:{e:"🔷",t:"Medium",s:"About a palm-full"},large:{e:"🟦",t:"Large",s:"More than a palm, or a full pull-up"}};
+const PLACE = ["Home – Connells Point","Vincentia","In the car","School","CDNI house","Community","Other"];
+const WEARING = {underwear:"🩲 Underwear",pullup:"🧷 Pull-up",nappy:"Nappy / pad"};
+const SUPPORT = ["Family (Maria/George)","Heidi","Kirk","CDNI staff","School staff","Other"];
+const WETITEMS = ["Clothes","Pull-up only","Underwear","Car seat","Bedding","Floor / furniture","Shoes / socks"];
+
+/* ---------- safe storage ---------- */
+const store = {   // DEMO: kept apart from the real app's data on this phone
+  get(k,d){try{const v=localStorage.getItem("mtddemo_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("mtddemo_"+k,JSON.stringify(v))}catch(e){}}
+};
+
+/* ---------- connection settings: from link (?api=...&key=...) or saved ---------- */
+let cfg = {api:"",key:""};   // DEMO: never connects to the Google Sheet
+const connected = ()=>false;
+
+let log = store.get("log",[]);           // all entries made on this phone (kept 14 days)
+let server = store.get("server",null);   // last status from the Google Sheet
+let initials = store.get("initials","");   // support worker's full name on this phone
+let nameAt = store.get("nameAt",0);
+// a shared work phone may change hands between shifts, so the name is asked again after 10 hours
+function curName(){return initials && (Date.now()-nameAt)<10*3600e3 ? initials : ""}
+function setName(v){initials=String(v||"").replace(/\s+/g," ").trim();nameAt=Date.now();store.set("initials",initials);store.set("nameAt",nameAt)}
+function nameField(){return '<div class="field"><label for="f-ini">Your full name</label><input id="f-ini" autocomplete="name" autocapitalize="words" maxlength="40" value="'+esc(curName())+'" placeholder="First and last name"><p class="hint">So the team knows who recorded this. Change it if this is not you.</p></div>'}
+const okName=v=>String(v||"").trim().length>=3;
+// Poo sitting position — Super Kids plan (2026) p.2 step 3; footstool detail from Renee Collins email (Oct 2026)
+const POSE='<svg class="pose" viewBox="0 0 340 250" role="img" aria-label="Side view: Matty sits on the toilet with both feet on a footstool, knees higher than his hips, leaning forward with his elbows on his knees.">'
+ +'<line class="floor" x1="10" y1="229" x2="330" y2="229"/>'
+ +'<rect class="obj" x="26" y="46" width="36" height="90" rx="7"/>'
+ +'<path class="obj" d="M58 118 H180 Q186 120 182 128 Q170 170 140 182 L146 228 H96 L102 182 Q70 170 60 128 Z"/>'
+ +'<rect class="obj" x="54" y="110" width="130" height="9" rx="4"/>'
+ +'<rect class="stool" x="204" y="180" width="88" height="48" rx="9"/>'
+ +'<line class="guide" x1="96" y1="106" x2="236" y2="106"/><text class="lbl" x="240" y="110">hips</text>'
+ +'<line class="fig" x1="112" y1="104" x2="158" y2="48" stroke-width="30"/>'
+ +'<line class="fig" x1="112" y1="104" x2="204" y2="84" stroke-width="26"/>'
+ +'<line class="fig" x1="204" y1="84" x2="236" y2="174" stroke-width="20"/>'
+ +'<line class="fig" x1="236" y1="174" x2="270" y2="177" stroke-width="13"/>'
+ +'<line class="fig" x1="160" y1="54" x2="196" y2="86" stroke-width="13"/>'
+ +'<line class="fig" x1="196" y1="86" x2="224" y2="74" stroke-width="11"/>'
+ +'<circle class="head" cx="172" cy="26" r="17"/>'
+ +'<circle class="badge" cx="216" cy="58" r="12"/><text class="bt" x="216" y="63" text-anchor="middle">1</text>'
+ +'<circle class="badge" cx="100" cy="66" r="12"/><text class="bt" x="100" y="71" text-anchor="middle">2</text>'
+ +'<circle class="badge" cx="250" cy="206" r="12"/><text class="bt" x="250" y="211" text-anchor="middle">3</text>'
+ +'</svg>';
+const POSE_STEPS='<ol class="steps3"><li><i>1</i>Knees a little higher than his hips</li><li><i>2</i>Leaning forward (elbows on knees is OK)</li><li><i>3</i>Both feet flat on the footstool</li></ol>'
+ +'<p class="src">Super Kids Toilet Training Plan (2026), p.2 step 3: feet up on the step and lean forward. Knees above hips: Renee Collins, Oct 2026.</p>';
+let level = store.get("level",1);
+
+/* demo examples so the preview shows a working state (cleared once connected) */
+if(!connected() && !log.length){
+  const now=Date.now(), m=60000;
+  log=[
+    mk({kind:"trip",why:"wake",what:"poo",reward:"yes",ts:now-245*m,initials:"Example worker",position:"yes",place:"Home – Connells Point",wearing:"underwear",stoolType:4,stoolSize:"medium",demo:true}),
+    mk({kind:"trip",why:"timer",what:"wee",reward:"yes",ts:now-150*m,initials:"Example worker",place:"Home – Connells Point",wearing:"underwear",demo:true}),
+    mk({kind:"trip",why:"timer",what:"nothing",reward:"no",ts:now-62*m,initials:"Example worker",place:"Home – Connells Point",wearing:"underwear",demo:true}),
+    mk({kind:"trip",why:"timer",what:"wee",reward:"yes",ts:now-44*m,initials:"Example worker",place:"Home – Connells Point",wearing:"underwear",demo:true})
+  ];
+}
+if(connected() && log.some(x=>x.demo)){log=log.filter(x=>!x.demo);save();}
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function pad(n){return String(n).padStart(2,"0")}
+// All dates and times use Sydney time (AEST/AEDT), whatever time zone the phone is set to,
+// so "today" counts go back to 0 at midnight Australian time.
+const AU_TZ="Australia/Sydney";
+let _fmt=null;
+function au(d){
+  d=d instanceof Date?d:new Date(d);
+  try{
+    _fmt=_fmt||new Intl.DateTimeFormat("en-AU",{timeZone:AU_TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    const o={};_fmt.formatToParts(d).forEach(p=>o[p.type]=p.value);
+    return {y:+o.year,m:+o.month,d:+o.day,H:+o.hour%24,M:+o.minute};
+  }catch(e){return {y:d.getFullYear(),m:d.getMonth()+1,d:d.getDate(),H:d.getHours(),M:d.getMinutes()}}
+}
+function dstr(d){const a=au(d);return a.y+"-"+pad(a.m)+"-"+pad(a.d)}
+function tstr(d){const a=au(d);return pad(a.H)+":"+pad(a.M)}
+function nice(ts){const a=au(ts);let h=a.H,ap=h>=12?"pm":"am";h=h%12||12;return h+":"+pad(a.M)+" "+ap}
+function shiftOf(d){const h=au(d).H;return h>=6&&h<14?"AM":h>=14&&h<22?"PM":"Night"}
+// re-draw the home screen as soon as the Sydney date changes (midnight reset)
+let _day=null;setInterval(()=>{const t=dstr(new Date());if(_day&&t!==_day&&typeof render==="function"&&view==="home")render();_day=t},20000);
+function mk(o){const d=new Date(o.ts||Date.now());return Object.assign({id:uid(),date:dstr(d),time:tstr(d),shift:shiftOf(d),level:level,note:"",sent:false},o,{ts:d.getTime()})}
+function save(){const cut=Date.now()-14*864e5;log=log.filter(x=>x.ts>cut||!x.sent);store.set("log",log)}
+
+/* ---------- plan logic ---------- */
+function rewardRule(what){
+  if(WHAT[what].ok) return "yes";
+  if(what==="nothing"||what==="big") return "no";
+  return null; // small accident: depends if he finishes on the toilet
+}
+function check(e){
+  if(e.kind!=="trip") return "✓";
+  const exp = e.what==="small" ? null : rewardRule(e.what);
+  if(exp && e.reward!==exp) return exp==="yes"?"⚠ Reward missed":"⚠ No reward for this";
+  return "✓";
+}
+// wees in a row at the current level, computed in time order (same rule as the Sheet)
+function localStreaks(){
+  const trips=log.filter(x=>(x.kind==="trip"||x.kind==="level")&&!x.demo).sort((a,b)=>a.ts-b.ts);
+  let s=0,g=0,prevL=null;
+  for(const e of trips){
+    if(e.kind==="level"){s=0;prevL=e.level;continue}
+    const w=WHAT[e.what], lvlChg=prevL!=null&&e.level!==prevL;
+    if(w.wee){s=lvlChg?1:s+1}
+    else if(w.acc||(e.what==="nothing"&&e.why!=="wake")||lvlChg){s=0}
+    if(e.why==="timer"&&w.wee) g++; else if(w.acc||(e.why==="timer"&&e.what==="nothing")) g=0;
+    prevL=e.level;
+  }
+  return {streak:s,goal1:g};
+}
+function todayCounts(){
+  const t=dstr(new Date()), today=log.filter(x=>x.kind==="trip"&&x.date===t&&!x.demo);
+  return {trips:today.length,acc:today.filter(x=>WHAT[x.what].acc).length,
+    wees:today.filter(x=>WHAT[x.what].wee).length,asked:today.filter(x=>x.why==="asked").length};
+}
+function todayCounts2(){
+  const t=dstr(new Date()), today=log.filter(x=>x.kind==="trip"&&x.date===t&&!x.demo);
+  return {prompted:today.filter(x=>x.why!=="accident"&&x.why!=="asked"&&x.what!=="nothing").length,
+    self:today.filter(x=>x.why==="asked"&&x.what!=="nothing").length,undies:today.filter(x=>x.wearing==="underwear").length};
+}
+function stats(){
+  const L=localStreaks(), T=todayCounts(), pending=log.some(x=>!x.sent&&!x.demo);
+  if(server && !pending && connected()){
+    return {level:server.level||level,streak:server.streak??L.streak,goal1:server.goal1??L.goal1,
+      acc:Math.max(server.accidentsToday??0,T.acc),trips:Math.max(server.tripsToday??0,T.trips),asked:Math.max(server.askedToday??0,T.asked),
+      lastWeeTs:server.lastWeeTs||null,lastRetryTs:server.lastRetryTs||null};
+  }
+  return {level,streak:L.streak,goal1:L.goal1,acc:T.acc,trips:T.trips,asked:T.asked,lastWeeTs:null,lastRetryTs:null};
+}
+// next toilet time (a guide — the plan's timer on his iPad / Google Home is still the main reminder)
+function nextDue(st){
+  const trips=log.filter(x=>x.kind==="trip").sort((a,b)=>b.ts-a.ts);
+  const lastWee=trips.find(x=>WHAT[x.what].wee||WHAT[x.what].acc);
+  const lastNothing=trips.find(x=>x.what==="nothing"&&x.why!=="wake");
+  let base=lastWee?lastWee.ts:null; if(st.lastWeeTs&&(!base||st.lastWeeTs>base)) base=st.lastWeeTs;
+  let retry=lastNothing?lastNothing.ts:null; if(st.lastRetryTs&&(!retry||st.lastRetryTs>retry)) retry=st.lastRetryTs;
+  const mins=LEVELS[st.level]&&LEVELS[st.level].min;
+  if(retry&&(!base||retry>base)) return {ts:retry+15*60000,why:"Try again — no wee at the last sit (15–20 min)"};
+  if(base&&mins) return {ts:base+mins*60000,why:"Level "+st.level+" timer ("+mins+" min after his last wee)"};
+  return null;
+}
+
+/* ---------- sync with the Google Sheet ---------- */
+let syncing=false;
+async function sync(){
+  if(!connected()||syncing||!navigator.onLine) return;
+  const batch=log.filter(x=>!x.sent&&!x.demo).slice(0,40);
+  syncing=true;
+  try{
+    if(batch.length){
+      const res=await fetch(cfg.api,{method:"POST",body:JSON.stringify({key:cfg.key,entries:batch.map(toRow)})});
+      const j=await res.json();
+      if(j.ok){const done=new Set(j.saved||[]);log.forEach(x=>{if(done.has(x.id))x.sent=true});save()}
+      else if(j.error) toast("Sheet said: "+j.error);
+    }
+    const r=await fetch(cfg.api+(cfg.api.includes("?")?"&":"?")+"action=status&key="+encodeURIComponent(cfg.key));
+    const s=await r.json(); if(s.ok){server=s;store.set("server",s);if(s.level){level=+s.level;store.set("level",level)}}
+  }catch(e){/* offline or blocked — entries stay on the phone and retry */}
+  syncing=false; if(view==="home") render();
+  if(log.some(x=>!x.sent&&!x.demo)&&batch.length===40) setTimeout(sync,500);
+}
+function toRow(e){
+  if(e.kind==="level") return {id:e.id,kind:"level",date:e.date,time:e.time,level:e.level,initials:e.initials,note:e.note,device:dev()};
+  if(e.kind==="daily") return {id:e.id,kind:"daily",date:e.date,time:e.time,osmalax:e.osmalax==="yes"?"✅ Yes":"❌ No",drinks:e.drinks,level:e.level,initials:e.initials,note:e.note,device:dev()};
+  return {id:e.id,kind:"trip",ts:e.ts,date:e.date,time:e.time,shift:e.shift,why:WHY[e.why].v,what:WHAT[e.what].v,
+    wee:outcome(e,"wee"),poo:outcome(e,"poo"),accidentType:e.accType?ACCTYPE[e.accType].v:"",
+    stoolType:e.stoolType?("Type "+e.stoolType+" – "+BRISTOL[e.stoolType].t):"",stoolSize:e.stoolSize?SIZE[e.stoolSize].t:"",stoolNotes:(e.stoolExtra||[]).join(", "),
+    place:e.place||"",wearing:e.wearing?WEARING[e.wearing]:"",supportBy:e.supportBy||"",wetSoiled:(e.wetItems||[]).join(", "),finishedOnToilet:e.finished==="yes"?"Yes":e.finished==="no"?"No":"",reward:e.reward==="yes"?"⭐ Yes":"✋ No",level:e.level,initials:e.initials,note:e.note,check:check(e),device:dev(),position:e.position==="yes"?"✅ Yes":e.position==="no"?"❌ Not quite":""};
+}
+// Wee / Poo column: Prompted, Self-initiated or Accident (blank if it didn't happen)
+function outcome(e,kind){
+  if(e.kind!=="trip") return "";
+  if(e.why==="accident"){const a=e.accType||"";return (a===kind||a==="both")?"⚠️ Accident":""}
+  const did = kind==="wee" ? (e.what==="wee"||e.what==="both") : (e.what==="poo"||e.what==="both");
+  if(!did) return "";
+  return e.why==="asked" ? "🙋 Self-initiated" : "✅ Prompted";
+}
+function dev(){let d=store.get("device","");if(!d){d="phone-"+Math.random().toString(36).slice(2,6);store.set("device",d)}return d}
+window.addEventListener("online",()=>{sync();render()});
+window.addEventListener("offline",()=>render());
+setInterval(sync,45000);
+
+/* ---------- rendering ---------- */
+const $=s=>document.querySelector(s);
+const app=$("#app");
+let view="home", draft=null;
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2600)}
+function go(v){view=v;render();window.scrollTo(0,0)}
+
+function header(){
+  const pend=log.filter(x=>!x.sent&&!x.demo).length;
+  let sync;
+  if(!connected()) sync='<span class="pill sync-demo">○ Demo</span>';
+  else if(pend) sync='<span class="pill sync-wait">⏳ '+pend+' waiting</span>';
+  else sync='<span class="pill sync-ok">✓ '+(navigator.onLine?"Sent":"Saved")+'</span>';
+  return '<div class="top"><div class="who"><h1>Toilet diary <span style="font-size:13px;background:#FFF3DF;color:#8F5A0B;border-radius:8px;padding:2px 8px;vertical-align:middle">DEMO</span></h1><p>Matty · '+(navigator.onLine?"online":"offline, saving here")+'</p></div>'
+    +'<span class="pill lvl">Level '+stats().level+'</span>'+sync
+    +'<button class="iconbtn" id="b-set" aria-label="Settings">⚙️</button></div>';
+}
+
+function homeView(){
+  const st=stats(), nd=nextDue(st), now=Date.now();
+  let h=header();
+  h+='<div class="banner demo"><span class="e">🧪</span><div><b>DEMO version — try anything.</b> Nothing is sent to the Google Sheet. Entries stay on this phone only. <button class="linkbtn" id="b-reset">Start again</button></div></div>';
+  if(st.acc>5) h+='<div class="banner bad"><span class="e">🚩</span><div>More than 5 accidents today<span class="sub">Call Renee Collins on <b>'+RENEE+'</b> (Super Kids plan).</span></div></div>';
+  if(st.streak>=3 && st.level<3) h+='<div class="banner up"><span class="e">🔼</span><div>3 wees in a row — time to move up!<span class="sub">Move to Level '+(st.level+1)+' ('+LEVELS[st.level+1].label+') and tell the next shift.</span><div class="act"><button class="btn" id="b-up">Move to Level '+(st.level+1)+'</button></div></div></div>';
+  else if(st.streak>=3 && st.level===3) h+='<div class="banner up"><span class="e">🎉</span><div>3 wees in a row at Level 3<span class="sub">Ask Renee about Level 4.</span></div></div>';
+  if(nd){
+    const due=nd.ts<=now, mins=Math.round((nd.ts-now)/60000);
+    h+='<div class="next'+(due?' due':'')+'"><span class="e">'+(due?"🔔":"⏰")+'</span><span class="k">'+(due?"Toilet time now":"Next toilet time")+'</span>'
+      +'<span class="v">'+nice(nd.ts)+(due?'':' <span style="font-size:17px;color:var(--muted)">in '+(mins>=60?Math.floor(mins/60)+" h "+(mins%60)+" min":mins+" min")+'</span>')+'</span>'
+      +'<span class="h">'+esc(nd.why)+'. Keep using the timer on his iPad / Google Home.</span></div>';
+  }
+  h+='<div class="me">👤 '+(curName()?'Recording as <b>'+esc(curName())+'</b><button class="linkbtn" id="b-notme">Not you?</button>':'You will be asked for your name when you save')+'</div>';
+  h+='<button class="big" id="b-trip"><span class="e">🚽</span><span><b>Record a toilet trip</b><span>or an accident</span></span></button>';
+  h+='<div class="stats">'
+    +'<div class="stat'+(st.streak>=3?' good':'')+'"><div class="n">'+st.streak+'</div><div class="l">wees in a row<br>(3 = level up)</div></div>'
+    +'<div class="stat'+(st.goal1>=10?' good':'')+'"><div class="n">'+Math.min(st.goal1,10)+'/10</div><div class="l">Goal 1<br>timer wees</div></div>'
+    +'<div class="stat'+(st.acc>5?' bad':'')+'"><div class="n">'+st.acc+'</div><div class="l">accidents<br>today</div></div></div>';
+  const T2=todayCounts2();
+  h+='<div class="stats"><div class="stat good"><div class="n">'+T2.prompted+'</div><div class="l">prompted<br>today</div></div><div class="stat good"><div class="n">'+T2.self+'</div><div class="l">self-initiated<br>today</div></div><div class="stat"><div class="n">'+T2.undies+'</div><div class="l">entries in<br>underwear</div></div></div>';
+  h+='<button class="big alt" id="b-sit"><span class="e">🚽</span><span><b>How Matty sits for a poo</b><span>Picture guide — feet on the stool</span></span></button>';
+  h+='<button class="big alt" id="b-daily"><span class="e">💊</span><span><b>Daily: Osmalax & drinks</b><span>Once a day, afternoon</span></span></button>';
+  h+='<button class="big alt" id="b-hist"><span class="e">📋</span><span><b>Today on this phone</b><span>'+todayCounts().trips+' trips recorded</span></span></button>';
+  h+='<p class="foot">Super Kids Toilet Training Plan (2026) · Questions: Renee Collins, BCBA · <b>'+RENEE+'</b></p>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  $("#b-trip").onclick=()=>{draft={kind:"trip",level:stats().level};go("why")};
+  $("#b-daily").onclick=()=>{draft={kind:"daily",level:stats().level,osmalax:null,drinks:null};go("daily")};
+  $("#b-hist").onclick=()=>go("hist");
+  $("#b-sit").onclick=()=>go("howsit");
+  const nm=$("#b-notme"); if(nm) nm.onclick=()=>{nameAt=0;store.set("nameAt",0);toast("Enter your name when you save");render()};
+  $("#b-set").onclick=()=>go("settings");
+  const rs=$("#b-reset"); if(rs) rs.onclick=()=>{log=[];store.set("log",[]);level=1;store.set("level",1);toast("Demo cleared");render()};
+  const up=$("#b-up"); if(up) up.onclick=()=>{level=stats().level+1;store.set("level",level);if(server){server.level=level;server.streak=0;store.set("server",server)}
+    log.push(mk({kind:"level",level:level,initials:initials||"",note:"Moved up to Level "+level}));save();sync();toast("Now on Level "+level+" — "+LEVELS[level].label);render()};
+}
+
+function hasPoo(){if(!draft)return false;return draft.why==="accident"?(draft.accType==="poo"||draft.accType==="both"):(draft.what==="poo"||draft.what==="both")}
+function path(){
+  const p=["why"]; if(!draft||!draft.why) return p.concat(["what","who"]);
+  if(draft.why==="accident"){p.push("acctype","acc"); if(hasPoo())p.push("stool"); if(draft.what!=="big")p.push("finish"); if(draft.finished==="yes")p.push("reward");}
+  else{ if(draft.why==="wake")p.push("posture"); p.push("what"); if(hasPoo())p.push("stool"); if(draft.what&&draft.what!=="nothing")p.push("reward");}
+  p.push("who"); return p;
+}
+function prevOf(v){const p=path(),i=p.indexOf(v);return i>0?p[i-1]:null}
+function stepHead(v){
+  const p=path(); let n=p.indexOf(v)+1, total=p.length; if(n<1)n=1;
+  let d='';for(let i=1;i<=total;i++) d+='<i class="'+(i<=n?'on':'')+'"></i>';
+  return '<div class="top"><button class="iconbtn" id="b-back" aria-label="Back">←</button><div class="who"><div class="step"><span>Step '+n+' of '+total+'</span><span class="dots">'+d+'</span></div></div>'
+    +'<button class="iconbtn" id="b-x" aria-label="Cancel">✕</button></div>';
+}
+function wire(back){if(typeof back==="string"){const v=back;back=()=>{const pv=prevOf(v);if(pv)go(pv);else{draft=null;go("home")}}}$("#b-back").onclick=back;$("#b-x").onclick=()=>{draft=null;go("home")}}
+function choice(key,o,cls){return '<button class="choice '+(cls||'')+'" data-k="'+key+'"><span class="e">'+o.e+'</span><b>'+o.t+'</b>'+(o.s?'<small>'+o.s+'</small>':'')+'</button>'}
+
+function whyView(){
+  let h=stepHead("why")+'<h2 class="q">How did this toilet event start?</h2><div class="grid">';
+  for(const k of ["timer","asked","wake","accident"]) h+=choice(k,WHY[k],k==="asked"?"ok":k==="accident"?"bad":"");
+  h+='</div><p class="hint">⏰ Prompted = staff or the timer took him. 🙋 Matty asked = he used his sign or PLQ (Goal 2 — a big win!). ⚠️ Accident = he wet or soiled himself before getting to the toilet.</p>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire(()=>{draft=null;go("home")});
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.why=b.dataset.k;delete draft.what;delete draft.accType;delete draft.finished;go(draft.why==="accident"?"acctype":draft.why==="wake"?"posture":"what")});
+}
+function posture(){
+  let h=stepHead("posture")+'<h2 class="q">Is Matty sitting like this?</h2>'+POSE+POSE_STEPS+'<div class="grid">'
+    +choice("yes",{e:"✅",t:"Yes",s:"All 3 are right"},"ok")+choice("no",{e:"🔄",t:"Not quite",s:"Fix it, or add a note"},"no")+'</div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire("posture");
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.position=b.dataset.k;go("what")});
+}
+function howSit(){
+  let h='<div class="top"><button class="iconbtn" id="b-back" aria-label="Back">←</button><div class="who"><h1>How Matty sits for a poo</h1><p>Check this at every poo sit</p></div></div>'+POSE+POSE_STEPS
+    +'<div class="tip"><span class="e">🎵</span><div><b>While he sits</b>Play his favourite songs on the speaker. A quiet activity is OK, or he can just sit alone. No technology.</div></div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  $("#b-back").onclick=()=>go("home");
+}
+const off=()=>draft&&draft.why==="wake"?1:0;
+function whatView(){
+  let h=stepHead("what")+'<h2 class="q">What did he do on the toilet?</h2><div class="grid">';
+  h+=choice("wee",WHAT.wee,"ok")+choice("poo",WHAT.poo,"ok")+choice("both",WHAT.both,"ok")+choice("nothing",WHAT.nothing,"no");
+  h+='</div><p class="hint">He sits for 2–5 minutes. Music or a quiet toy is OK — no iPad until after the wee.</p>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire("what");
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.what=b.dataset.k;
+    if(draft.what==="nothing"){draft.reward="no";go("who")}else go(hasPoo()?"stool":"reward")});
+}
+function accTypeView(){
+  let h=stepHead("acctype")+'<h2 class="q">What was the accident?</h2><div class="grid">';
+  h+=choice("wee",ACCTYPE.wee,"no")+choice("poo",ACCTYPE.poo,"no")+'<button class="choice wide bad" data-k="both"><span class="e">💧💩</span><span><b>Wee + poo</b><br><small>Wet and soiled</small></span></button>';
+  h+='</div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire("acctype");
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.accType=b.dataset.k;go("acc")});
+}
+function accView(){
+  let h=stepHead("acc")+'<h2 class="q">How big was the accident?</h2><div class="grid">';
+  h+=choice("small",{e:"⚠️",t:"Small",s:"A little bit"},"no")+choice("big",{e:"🚨",t:"Big",s:"Needs a full change"},"bad");
+  h+='</div><div class="tip"><span class="e">🧼</span><div><b>Stay calm. No comments about the accident.</b>Big: clean and change him in the bathroom. Small: offer the toilet to see if he finishes.</div></div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire("acc");
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.what=b.dataset.k;delete draft.finished;
+    if(draft.what==="big")draft.reward="no";
+    go(hasPoo()?"stool":(draft.what==="big"?"who":"finish"))});
+}
+function stoolView(){
+  let h=stepHead("stool")+'<h2 class="q">What did the poo look like?</h2><p class="hint">Bristol Stool Chart — tap the closest match.</p><div class="list" id="f-bs">';
+  for(let k=1;k<=7;k++){const b=BRISTOL[k];h+='<button class="choice wide bs'+(draft.stoolType==k?' sel':'')+'" data-t="'+k+'" aria-pressed="'+(draft.stoolType==k)+'"><svg class="bsi" viewBox="0 0 74 36" aria-hidden="true">'+BSVG[k]+'</svg><span><b>Type '+k+' · '+b.t+'</b><br><small>'+b.s+' — '+b.g+'</small></span></button>'}
+  h+='</div><div class="field"><label>Size</label><div class="chips" id="f-sz">';
+  for(const k in SIZE) h+='<button class="chip" data-s="'+k+'" aria-pressed="'+(draft.stoolSize===k)+'">'+SIZE[k].e+' '+SIZE[k].t+'<small>'+SIZE[k].s+'</small></button>';
+  h+='</div></div><div class="field"><label>Anything else? (tap all that apply)</label><div class="chips" id="f-sx">';
+  for(const x of ["Blood","Mucus","Very smelly","Pain / straining","Smearing"]) h+='<button class="chip" data-x="'+x+'" aria-pressed="'+((draft.stoolExtra||[]).includes(x))+'">'+x+'</button>';
+  h+='</div></div><div class="row"><button class="btn" id="b-next">Next</button></div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire("stool");
+  app.querySelectorAll("#f-bs .choice").forEach(b=>b.onclick=()=>{draft.stoolType=+b.dataset.t;render()});
+  app.querySelectorAll("#f-sz .chip").forEach(b=>b.onclick=()=>{draft.stoolSize=b.dataset.s;render()});
+  app.querySelectorAll("#f-sx .chip").forEach(b=>b.onclick=()=>{const a=draft.stoolExtra=draft.stoolExtra||[];const x=b.dataset.x;const i=a.indexOf(x);if(i<0)a.push(x);else a.splice(i,1);render()});
+  const nx=$("#b-next"); nx.disabled=!(draft.stoolType&&draft.stoolSize);
+  nx.onclick=()=>{const p=path();go(p[p.indexOf("stool")+1])};
+}
+function finishView(){
+  let h=stepHead("finish")+'<h2 class="q">Did he finish on the toilet?</h2><div class="grid">';
+  h+=choice("yes",{e:"🚽",t:"Yes, he finished",s:"Give his reward!"},"ok")+choice("no",{e:"👖",t:"No",s:"Change him"},"no");
+  h+='</div><p class="hint">Super Kids plan: if he finishes on the toilet after a small accident, still reward him.</p>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire("finish");
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.finished=b.dataset.k;
+    if(b.dataset.k==="yes"){go("reward")}else{draft.reward="no";go("who")}});
+}
+function rewardView(){
+  let h=stepHead("reward")+'<div class="tip ok"><span class="e">⭐</span><div><b>Give his reward now</b>He chooses the iPad or iPod, for 10–20 minutes.</div></div>'
+    +'<h2 class="q">Did he get his reward?</h2><div class="grid">'
+    +choice("yes",{e:"📱",t:"Yes",s:"iPad or iPod"},"ok")+choice("no",{e:"✋",t:"No",s:"Say why in the note"},"no")+'</div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  wire("reward");
+  app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.reward=b.dataset.k;go("who")});
+}
+function whoView(){
+  const noReward = draft.reward==="no" && (draft.what==="nothing"||draft.what==="big");
+  let h=stepHead("who");
+  if(draft.what==="nothing") h+='<div class="tip no"><span class="e">🔁</span><div><b>No reward this time</b>Calm voice, no telling off. He goes back to his activity. Try again in '+(draft.why==="wake"?"15 min":"15–20 min")+'.</div></div>';
+  if(draft.what==="big") h+='<div class="tip no"><span class="e">🧼</span><div><b>No reward for a big accident</b>Clean and change him, then carry on with the timer.</div></div>';
+  h+='<h2 class="q">Check and save</h2>';
+  const chipRow=(id,label,opts,cur,multi)=>{let r='<div class="field"><label>'+label+'</label><div class="chips" id="'+id+'">';for(const [k,v] of opts){const on=multi?(cur||[]).includes(k):cur===k;r+='<button class="chip" data-v="'+esc(k)+'" aria-pressed="'+on+'">'+esc(v)+'</button>'}return r+'</div></div>'};
+  h+=chipRow("f-place","Where was he?",PLACE.map(x=>[x,x]),draft.place);
+  h+=chipRow("f-wear","What was he wearing at the time?",Object.entries(WEARING),draft.wearing);
+  h+=chipRow("f-sup","Who was supporting him?",SUPPORT.map(x=>[x,x]),draft.supportBy);
+  if(draft.why==="accident") h+=chipRow("f-wet","What got wet or soiled? (tap all)",WETITEMS.map(x=>[x,x]),draft.wetItems,true);
+  h+=nameField();
+  h+='<div class="field"><label>Level now</label><div class="chips" id="f-lvl">';
+  for(const k of [1,2,3,4]) h+='<button class="chip" data-l="'+k+'" aria-pressed="'+(draft.level===k)+'">Level '+k+'<small>'+LEVELS[k].label+'</small></button>';
+  h+='</div></div><div class="field"><label for="f-note">Note (only if something was different)</label><textarea id="f-note" maxlength="200" placeholder="Optional">'+esc(draft.note||"")+'</textarea></div>';
+  h+='<div class="row"><button class="btn ghost" id="b-back2">Back</button><button class="btn" id="b-save">Save</button></div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  const back=()=>go(prevOf("who")||"why");
+  wire(back); $("#b-back2").onclick=back;
+  app.querySelectorAll("#f-lvl .chip").forEach(b=>b.onclick=()=>{draft.level=+b.dataset.l;app.querySelectorAll("#f-lvl .chip").forEach(c=>c.setAttribute("aria-pressed",c===b))});
+  const ini=$("#f-ini"), sv=$("#b-save");
+  const okIni=()=>{sv.disabled=!(okName(ini.value)&&draft.place&&draft.wearing)};
+  const single=(id,key)=>app.querySelectorAll("#"+id+" .chip").forEach(b=>b.onclick=()=>{draft[key]=b.dataset.v;app.querySelectorAll("#"+id+" .chip").forEach(c=>c.setAttribute("aria-pressed",c===b));okIni()});
+  single("f-place","place");single("f-wear","wearing");single("f-sup","supportBy");
+  app.querySelectorAll("#f-wet .chip").forEach(b=>b.onclick=()=>{const a=draft.wetItems=draft.wetItems||[];const v=b.dataset.v,i=a.indexOf(v);if(i<0)a.push(v);else a.splice(i,1);b.setAttribute("aria-pressed",i<0)});
+  ini.oninput=okIni; okIni();
+  sv.onclick=()=>{
+    setName(ini.value);
+    draft.note=$("#f-note").value.trim();
+    const e=mk({kind:"trip",why:draft.why,what:draft.what,reward:draft.reward,level:draft.level,initials,note:draft.note,position:draft.why==="wake"?(draft.position||""):"",
+      accType:draft.why==="accident"?draft.accType:"",stoolType:hasPoo()?draft.stoolType:"",stoolSize:hasPoo()?draft.stoolSize:"",stoolExtra:hasPoo()?(draft.stoolExtra||[]):[],
+      place:draft.place,wearing:draft.wearing,supportBy:draft.supportBy||"",wetItems:draft.why==="accident"?(draft.wetItems||[]):[],finished:draft.finished||""});
+    if(draft.level!==level){level=draft.level;store.set("level",level)}
+    log.push(e);save();sync();draft={saved:e};go("done");
+  };
+}
+function doneView(){
+  const e=draft&&draft.saved; if(!e){go("home");return}
+  const w=WHAT[e.what], st=stats(), nd=nextDue(st);
+  let msg;
+  if(w.ok&&e.reward==="yes") msg="Great job, Matty! Pack the reward away after 10–20 min and reset the timer.";
+  else if(e.what==="nothing") msg="Try again in "+(e.why==="wake"?"15 min":"15–20 min")+".";
+  else if(w.acc) msg="Accidents are normal while he is learning. Keep following the timer.";
+  else msg="Saved.";
+  let h='<div class="done screen"><div class="tick">✓</div><h2>Saved</h2><p class="hint">'+(connected()?(navigator.onLine?"Sending to the Google Sheet.":"No internet — saved on this phone. It will send by itself."):"Preview — saved on this phone only.")+'</p>'
+    +'<div class="tip'+(w.ok?' ok':' no')+'" style="width:100%;text-align:left"><span class="e">'+(w.ok?"⭐":w.acc?"🧼":"🔁")+'</span><div><b>Next step</b>'+msg+'</div></div>';
+  if(check(e)!=="✓") h+='<div class="banner bad" style="width:100%;text-align:left"><span class="e">⚠</span><div>'+check(e).slice(2)+'<span class="sub">The plan says: reward straight after a wee or poo on the toilet; no reward when nothing happens or after a big accident.</span></div></div>';
+  if(nd) h+='<div class="next" style="width:100%"><span class="e">⏰</span><span class="k">Next toilet time</span><span class="v">'+nice(nd.ts)+'</span><span class="h">'+esc(nd.why)+'.</span></div>';
+  h+='<div class="row" style="width:100%"><button class="btn" id="b-home">Done</button></div></div>';
+  app.innerHTML=h; $("#b-home").onclick=()=>{draft=null;go("home")};
+}
+
+function dailyView(){
+  let h='<div class="top"><button class="iconbtn" id="b-back" aria-label="Back">←</button><div class="who"><h1>Daily check</h1><p>Once a day, in the afternoon</p></div><button class="iconbtn" id="b-x" aria-label="Cancel">✕</button></div>';
+  h+='<h2 class="q">Was Osmalax given today?</h2><p class="hint">In a 200 mL drink. Trained staff only — also write it on the medication chart.</p><div class="grid" id="f-osm">'
+    +choice("yes",{e:"💊",t:"Yes, given"},draft.osmalax==="yes"?"ok":"")+choice("no",{e:"❌",t:"Not given",s:"Add a note why"},draft.osmalax==="no"?"bad":"")+'</div>';
+  h+='<div class="field"><label>Drinks so far today (aim 1.5–2 L)</label><div class="chips" id="f-dr">';
+  for(const v of [0.5,1,1.5,2,2.5]) h+='<button class="chip" data-d="'+v+'" aria-pressed="'+(draft.drinks===v)+'">'+(v===2.5?"2.5+":v)+' L</button>';
+  h+='</div></div>'+nameField();
+  h+='<div class="field"><label for="f-note">Handover note</label><textarea id="f-note" maxlength="300" placeholder="Optional — e.g. moved to Level 2 today">'+esc(draft.note||"")+'</textarea></div>';
+  h+='<div class="row"><button class="btn" id="b-save">Save daily check</button></div>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  const keep=()=>{draft.note=$("#f-note").value;draft.name=$("#f-ini").value};
+  wire(()=>{draft=null;go("home")});
+  app.querySelectorAll("#f-osm .choice").forEach(b=>b.onclick=()=>{keep();draft.osmalax=b.dataset.k;render()});
+  app.querySelectorAll("#f-dr .chip").forEach(b=>b.onclick=()=>{keep();draft.drinks=+b.dataset.d;render()});
+  const sv=$("#b-save"), ini=$("#f-ini");
+  if(draft.name!=null) ini.value=draft.name;
+  const ok=()=>{sv.disabled=!(draft.osmalax&&okName(ini.value))}; ini.oninput=ok; ok();
+  sv.onclick=()=>{keep();setName(draft.name);
+    const e=mk({kind:"daily",osmalax:draft.osmalax,drinks:draft.drinks,level:draft.level,initials,note:draft.note.trim()});
+    log.push(e);save();sync();toast(draft.osmalax==="yes"?"Daily check saved":"Saved — tell the team leader Osmalax was not given");draft=null;go("home")};
+}
+
+function histView(){
+  const t=dstr(new Date());
+  const items=log.filter(x=>x.date===t).sort((a,b)=>b.ts-a.ts);
+  let h='<div class="top"><button class="iconbtn" id="b-back" aria-label="Back">←</button><div class="who"><h1>Today on this phone</h1><p>'+items.length+' entries</p></div></div><div class="list">';
+  if(!items.length) h+='<p class="empty">Nothing recorded on this phone today yet. Tap “Record a toilet trip” after his next sit.</p>';
+  for(const e of items){
+    const st=e.demo?'<span class="s demo">example</span>':e.sent?'<span class="s ok">✓ sent</span>':'<span class="s wait">⏳ waiting</span>';
+    if(e.kind==="level") h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">🔼 Level '+e.level+'<small>Moved up · '+esc(e.initials)+'</small></span>'+st+'</div>';
+    else if(e.kind==="daily") h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">💊 Daily check<small>Osmalax '+(e.osmalax==="yes"?"given":"not given")+(e.drinks?" · drinks "+e.drinks+" L":"")+' · '+esc(e.initials)+'</small></span>'+st+'</div>';
+    else h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">'+(e.why==="accident"&&e.accType?ACCTYPE[e.accType].e+' '+ACCTYPE[e.accType].t+' accident ('+WHAT[e.what].t.replace(" accident","").toLowerCase()+')':WHAT[e.what].e+' '+WHAT[e.what].t)+'<small>'+(e.place?esc(e.place)+' · ':'')+(e.wearing?WEARING[e.wearing]+' · ':'')+(e.stoolType?'Bristol '+e.stoolType+' · ':'')+WHY[e.why].t+' · '+(e.reward==="yes"?"⭐ reward":"no reward")+' · L'+e.level+(e.position?' · position '+(e.position==="yes"?"✓":"✗"):'')+' · '+esc(e.initials)+(check(e)!=="✓"?" · "+check(e):"")+'</small></span>'+st+'</div>';
+  }
+  h+='</div>';
+  if(connected()&&log.some(x=>!x.sent&&!x.demo)) h+='<button class="btn" id="b-sync">Send now</button>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  $("#b-back").onclick=()=>go("home");
+  const s=$("#b-sync"); if(s) s.onclick=()=>{if(!navigator.onLine){toast("No internet yet — it will send by itself");return}toast("Sending…");sync().then(()=>go("hist"))};
+}
+
+function settingsView(){
+  let h='<div class="top"><button class="iconbtn" id="b-back" aria-label="Back">←</button><div class="who"><h1>Settings</h1><p>For the team leader</p></div></div>';
+  h+='<div class="field"><label for="f-ini">Name of the worker using this phone</label><input id="f-ini" maxlength="40" autocapitalize="words" value="'+esc(curName())+'"></div>';
+  h+='<div class="sec">Google Sheet connection</div><p class="hint">This is the demo version, so it never connects. Use the real app link for real entries.</p>';
+  h+='<p class="hint">'+(connected()?'✓ Connected. Entries go to the Sheet.':'Not connected. Open the staff link the team leader sent you, or paste the details below.')+'</p>';
+  h+='<div class="field"><label for="f-api">Web app link (from Apps Script)</label><input id="f-api" class="mono" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(cfg.api)+'"></div>';
+  h+='<div class="field"><label for="f-key">Team key</label><input id="f-key" class="mono" value="'+esc(cfg.key)+'"></div>';
+  h+='<div class="row"><button class="btn" id="b-savecfg">Save</button></div>';
+  h+='<div class="sec">This phone</div><p class="hint">Waiting to send: <b>'+log.filter(x=>!x.sent&&!x.demo).length+'</b> · Phone ID: <span class="mono">'+esc(dev())+'</span></p>';
+  if(log.some(x=>x.demo)) h+='<button class="btn ghost" id="b-cleardemo">Remove example entries</button>';
+  app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
+  $("#b-back").onclick=()=>go("home");
+  $("#b-savecfg").onclick=()=>{if(okName($("#f-ini").value))setName($("#f-ini").value);
+    cfg={api:$("#f-api").value.trim(),key:$("#f-key").value.trim()};store.set("cfg",cfg);
+    if(connected()){log=log.filter(x=>!x.demo);save()} toast(connected()?"Saved — connecting…":"Saved");sync();go("home")};
+  const cd=$("#b-cleardemo"); if(cd) cd.onclick=()=>{log=log.filter(x=>!x.demo);save();toast("Examples removed");go("home")};
+}
+
+function render(){
+  ({home:homeView,posture:posture,howsit:howSit,why:whyView,what:whatView,acctype:accTypeView,acc:accView,stool:stoolView,finish:finishView,reward:rewardView,who:whoView,done:doneView,daily:dailyView,hist:histView,settings:settingsView}[view]||homeView)();
+}
+render(); sync();
+setInterval(()=>{if(view==="home")render()},30000);
+
+/* offline support when installed on a phone (ignored in previews that don't allow it) */
+
+try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+})();
+</script>
+
+</body>
+</html>

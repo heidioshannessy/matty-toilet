@@ -313,6 +313,13 @@ function todayCounts(){
   return {trips:today.length,acc:today.filter(x=>WHAT[x.what].acc).length,
     wees:today.filter(x=>WHAT[x.what].wee).length,asked:today.filter(x=>x.why==="asked").length};
 }
+// number of this toilet visit today (Sydney date): entries on this phone, or the Sheet's count if higher
+function nextTripNo(){
+  const t=dstr(new Date()), mine=log.filter(x=>x.kind==="trip"&&x.date===t&&!x.demo).length;
+  const sv=(server&&connected()&&server.tripsToday)||0;
+  return Math.max(mine,sv)+1;
+}
+function ordinal(n){const s=["th","st","nd","rd"],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
 function todayCounts2(){
   const t=dstr(new Date()), today=log.filter(x=>x.kind==="trip"&&x.date===t&&!x.demo);
   return {prompted:today.filter(x=>x.why!=="accident"&&x.why!=="asked"&&x.what!=="nothing").length,
@@ -363,7 +370,7 @@ function toRow(e){
   if(e.kind==="level") return {id:e.id,kind:"level",date:e.date,time:e.time,level:e.level,initials:e.initials,note:e.note,device:dev()};
   if(e.kind==="daily") return {id:e.id,kind:"daily",date:e.date,time:e.time,osmalax:e.osmalax==="yes"?"✅ Yes":"❌ No",drinks:e.drinks,level:e.level,initials:e.initials,note:e.note,device:dev()};
   return {id:e.id,kind:"trip",ts:e.ts,date:e.date,time:e.time,shift:e.shift,why:WHY[e.why].v,what:WHAT[e.what].v,
-    wee:outcome(e,"wee"),poo:outcome(e,"poo"),accidentType:e.accType?ACCTYPE[e.accType].v:"",
+    tripNo:e.tripNo||"",wee:outcome(e,"wee"),poo:outcome(e,"poo"),accidentType:e.accType?ACCTYPE[e.accType].v:"",
     stoolType:e.stoolType?("Type "+e.stoolType+" – "+BRISTOL[e.stoolType].t):"",stoolSize:e.stoolSize?SIZE[e.stoolSize].t:"",stoolNotes:(e.stoolExtra||[]).join(", "),
     place:e.place||"",wearing:e.wearing?WEARING[e.wearing]:"",supportBy:e.supportBy||"",wetSoiled:(e.wetItems||[]).join(", "),finishedOnToilet:e.finished==="yes"?"Yes":e.finished==="no"?"No":"",reward:e.reward==="yes"?"⭐ Yes":"✋ No",level:e.level,initials:e.initials,note:e.note,check:check(e),device:dev(),position:e.position==="yes"?"✅ Yes":e.position==="no"?"❌ Not quite":""};
 }
@@ -546,14 +553,19 @@ function whoView(){
   h+=chipRow("f-sup","Who was supporting him?",SUPPORT.map(x=>[x,x]),draft.supportBy);
   if(draft.why==="accident") h+=chipRow("f-wet","What got wet or soiled? (tap all)",WETITEMS.map(x=>[x,x]),draft.wetItems,true);
   h+=nameField();
-  h+='<div class="field"><label>Level now</label><div class="chips" id="f-lvl">';
-  for(const k of [1,2,3,4]) h+='<button class="chip" data-l="'+k+'" aria-pressed="'+(draft.level===k)+'">Level '+k+'<small>'+LEVELS[k].label+'</small></button>';
-  h+='</div></div><div class="field"><label for="f-note">Note (only if something was different)</label><textarea id="f-note" maxlength="200" placeholder="Optional">'+esc(draft.note||"")+'</textarea></div>';
+  if(draft.tripNo==null) draft.tripNo=nextTripNo();
+  h+='<div class="field"><label>Which toilet visit is this today?</label><div class="row" style="align-items:center;gap:12px">'
+    +'<button class="btn ghost" id="b-tndn" aria-label="One less" style="flex:0 0 56px;font-size:24px">−</button>'
+    +'<span style="font-size:22px;font-weight:700;flex:1;text-align:center"><span id="f-tn" style="font-size:34px">'+draft.tripNo+'</span><small style="display:block;font-size:14px;color:var(--muted);font-weight:400">'+ordinal(draft.tripNo)+' today</small></span>'
+    +'<button class="btn ghost" id="b-tnup" aria-label="One more" style="flex:0 0 56px;font-size:24px">+</button></div>'
+    +'<p class="hint">Filled in for you from today\'s entries. Change it if other entries were written on paper or another phone.</p></div><div class="field"><label for="f-note">Note (only if something was different)</label><textarea id="f-note" maxlength="200" placeholder="Optional">'+esc(draft.note||"")+'</textarea></div>';
   h+='<div class="row"><button class="btn ghost" id="b-back2">Back</button><button class="btn" id="b-save">Save</button></div>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
   const back=()=>go(prevOf("who")||"why");
   wire(back); $("#b-back2").onclick=back;
-  app.querySelectorAll("#f-lvl .chip").forEach(b=>b.onclick=()=>{draft.level=+b.dataset.l;app.querySelectorAll("#f-lvl .chip").forEach(c=>c.setAttribute("aria-pressed",c===b))});
+  const tn=$("#f-tn"),tnLbl=tn.nextElementSibling;
+  const setTn=v=>{draft.tripNo=Math.max(1,Math.min(99,v));tn.textContent=draft.tripNo;tnLbl.textContent=ordinal(draft.tripNo)+" today"};
+  $("#b-tndn").onclick=()=>setTn(draft.tripNo-1); $("#b-tnup").onclick=()=>setTn(draft.tripNo+1);
   const ini=$("#f-ini"), sv=$("#b-save");
   const okIni=()=>{sv.disabled=!(okName(ini.value)&&draft.place&&draft.wearing)};
   const single=(id,key)=>app.querySelectorAll("#"+id+" .chip").forEach(b=>b.onclick=()=>{draft[key]=b.dataset.v;app.querySelectorAll("#"+id+" .chip").forEach(c=>c.setAttribute("aria-pressed",c===b));okIni()});
@@ -563,7 +575,7 @@ function whoView(){
   sv.onclick=()=>{
     setName(ini.value);
     draft.note=$("#f-note").value.trim();
-    const e=mk({kind:"trip",why:draft.why,what:draft.what,reward:draft.reward,level:draft.level,initials,note:draft.note,position:draft.why==="wake"?(draft.position||""):"",
+    const e=mk({kind:"trip",tripNo:draft.tripNo,why:draft.why,what:draft.what,reward:draft.reward,level:draft.level,initials,note:draft.note,position:draft.why==="wake"?(draft.position||""):"",
       accType:draft.why==="accident"?draft.accType:"",stoolType:hasPoo()?draft.stoolType:"",stoolSize:hasPoo()?draft.stoolSize:"",stoolExtra:hasPoo()?(draft.stoolExtra||[]):[],
       place:draft.place,wearing:draft.wearing,supportBy:draft.supportBy||"",wetItems:draft.why==="accident"?(draft.wetItems||[]):[],finished:draft.finished||""});
     if(draft.level!==level){level=draft.level;store.set("level",level)}
@@ -617,7 +629,7 @@ function histView(){
     const st=e.demo?'<span class="s demo">example</span>':e.sent?'<span class="s ok">✓ sent</span>':'<span class="s wait">⏳ waiting</span>';
     if(e.kind==="level") h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">🔼 Level '+e.level+'<small>Moved up · '+esc(e.initials)+'</small></span>'+st+'</div>';
     else if(e.kind==="daily") h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">💊 Daily check<small>Osmalax '+(e.osmalax==="yes"?"given":"not given")+(e.drinks?" · drinks "+e.drinks+" L":"")+' · '+esc(e.initials)+'</small></span>'+st+'</div>';
-    else h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">'+(e.why==="accident"&&e.accType?ACCTYPE[e.accType].e+' '+ACCTYPE[e.accType].t+' accident ('+WHAT[e.what].t.replace(" accident","").toLowerCase()+')':WHAT[e.what].e+' '+WHAT[e.what].t)+'<small>'+(e.place?esc(e.place)+' · ':'')+(e.wearing?WEARING[e.wearing]+' · ':'')+(e.stoolType?'Bristol '+e.stoolType+' · ':'')+WHY[e.why].t+' · '+(e.reward==="yes"?"⭐ reward":"no reward")+' · L'+e.level+(e.position?' · position '+(e.position==="yes"?"✓":"✗"):'')+' · '+esc(e.initials)+(check(e)!=="✓"?" · "+check(e):"")+'</small></span>'+st+'</div>';
+    else h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">'+(e.tripNo?'<b>#'+e.tripNo+'</b> ':'')+(e.why==="accident"&&e.accType?ACCTYPE[e.accType].e+' '+ACCTYPE[e.accType].t+' accident ('+WHAT[e.what].t.replace(" accident","").toLowerCase()+')':WHAT[e.what].e+' '+WHAT[e.what].t)+'<small>'+(e.place?esc(e.place)+' · ':'')+(e.wearing?WEARING[e.wearing]+' · ':'')+(e.stoolType?'Bristol '+e.stoolType+' · ':'')+WHY[e.why].t+' · '+(e.reward==="yes"?"⭐ reward":"no reward")+' · L'+e.level+(e.position?' · position '+(e.position==="yes"?"✓":"✗"):'')+' · '+esc(e.initials)+(check(e)!=="✓"?" · "+check(e):"")+'</small></span>'+st+'</div>';
   }
   h+='</div>';
   if(connected()&&log.some(x=>!x.sent&&!x.demo)) h+='<button class="btn" id="b-sync">Send now</button>';

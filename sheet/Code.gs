@@ -1,8 +1,9 @@
 /**
- * Matty – Toilet Diary · Google Sheet script (Apps Script) · Version 2 (30/12/2026)
+ * Matty – Toilet Diary · Google Sheet script (Apps Script) · Version 2.1 (31/12/2026)
  * Works with the existing tabs: Dashboard, Daily summary, Toilet Diary, Osmalax & handover, Level changes.
  *
  * NEW IN VERSION 2
+ *  - 2.1: adds "Visit no. today" (which toilet visit of the day it was).
  *  - Toilet Diary gets new columns on the right: Wee, Poo (✅ Prompted / 🙋 Self-initiated / ⚠️ Accident),
  *    Accident type, Bristol stool type, Stool size, Stool notes, Where, Wearing, Supported by,
  *    Wet / soiled, Finished on toilet, Poo position OK. Existing columns and rows are not touched.
@@ -32,7 +33,7 @@ const HEADERS = {
     ['reward','Reward'],['level','Level'],['initials','Initials'],['note','Notes'],['check','Check'],
     ['streak','Wees in a row (this level)'],['goal1','Goal 1: timer wees in a row'],['received','Received'],['device','Phone'],
     // new in version 2
-    ['wee','Wee'],['poo','Poo'],['accidentType','Accident type'],['stoolType','Bristol stool type'],
+    ['tripNo','Visit no. today'],['wee','Wee'],['poo','Poo'],['accidentType','Accident type'],['stoolType','Bristol stool type'],
     ['stoolSize','Stool size'],['stoolNotes','Stool notes'],['place','Where'],['wearing','Wearing'],
     ['supportBy','Supported by'],['wetSoiled','Wet / soiled'],['finishedOnToilet','Finished on toilet'],
     ['position','Poo position OK'],['ts','Timestamp (ms)']

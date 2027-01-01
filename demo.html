@@ -153,7 +153,7 @@ h2.q{font-size:28px;line-height:1.15;margin:4px 0 0;text-wrap:balance}
    Entries are kept on the phone and sent to the Google Sheet whenever there is internet. */
 (function(){
 "use strict";
-const APP_VERSION = "20270101-200228";   // set by tools/release.py — must match version.json
+const APP_VERSION = "20270101-200834";   // set by tools/release.py — must match version.json
 let updateReady = null;
 const RENEE = "0422 457 363";
 const LEVELS = {1:{min:90,label:"90 min"},2:{min:100,label:"100 min"},3:{min:120,label:"120 min"},4:{min:null,label:"Renee confirms"}};
@@ -198,9 +198,9 @@ const BSVG = {
 };
 const SIZE = {small:{e:"🔹",t:"Small",s:"Smear or less than a tablespoon"},medium:{e:"🔷",t:"Medium",s:"About a palm-full"},large:{e:"🟦",t:"Large",s:"More than a palm, or a full pull-up"}};
 const PLACE = ["Home – Connells Point","Vincentia","In the car","School","CDNI house","Community","Other"];
-const WEARING = {underwear:"🩲 Underwear",pullup:"🧷 Pull-up",nappy:"Nappy / pad"};
+const WEARING = {underwear:"🩲 Undies (underwear)",pullup:"🧷 Pull-up nappy",nappy:"Nappy / pad"};
 const SUPPORT = ["Family (Maria/George)","Heidi","Kirk","CDNI staff","School staff","Other"];
-const WETITEMS = ["Clothes","Pull-up only","Underwear","Car seat","Bedding","Floor / furniture","Shoes / socks"];
+const WETITEMS = ["Clothes","Pull-up nappy only","Undies","Car seat","Bedding","Floor / furniture","Shoes / socks"];
 
 /* ---------- safe storage ---------- */
 const store = {
@@ -422,9 +422,9 @@ function homeView(){
     +'<div class="stat'+(st.goal1>=10?' good':'')+'"><div class="n">'+Math.min(st.goal1,10)+'/10</div><div class="l">Goal 1<br>timer wees</div></div>'
     +'<div class="stat'+(st.acc>5?' bad':'')+'"><div class="n">'+st.acc+'</div><div class="l">accidents<br>today</div></div></div>';
   const T2=todayCounts2();
-  h+='<div class="stats"><div class="stat good"><div class="n">'+T2.prompted+'</div><div class="l">prompted<br>today</div></div><div class="stat good"><div class="n">'+T2.self+'</div><div class="l">self-initiated<br>today</div></div><div class="stat"><div class="n">'+T2.undies+'</div><div class="l">entries in<br>underwear</div></div></div>';
+  h+='<div class="stats"><div class="stat good"><div class="n">'+T2.prompted+'</div><div class="l">prompted<br>today</div></div><div class="stat good"><div class="n">'+T2.self+'</div><div class="l">self-initiated<br>today</div></div><div class="stat"><div class="n">'+T2.undies+'</div><div class="l">entries in<br>undies</div></div></div>';
   h+='<button class="big alt" id="b-sit"><span class="e">🚽</span><span><b>How Matty sits for a poo</b><span>Picture guide — feet on the stool</span></span></button>';
-  h+='<button class="big alt" id="b-daily"><span class="e">💊</span><span><b>Daily: Osmalax & drinks</b><span>Once a day, afternoon</span></span></button>';
+  h+='<button class="big alt" id="b-daily"><span class="e">💊</span><span><b>Daily: Osmalax & drinks</b><span>Once a day, in the arvo</span></span></button>';
   h+='<button class="big alt" id="b-hist"><span class="e">📋</span><span><b>Today on this phone</b><span>'+todayCounts().trips+' trips recorded</span></span></button>';
   h+='<p class="foot">Super Kids Toilet Training Plan (2026) · Questions: Renee Collins, BCBA · <b>'+RENEE+'</b></p>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
@@ -481,7 +481,7 @@ const off=()=>draft&&draft.why==="wake"?1:0;
 function whatView(){
   let h=stepHead("what")+'<h2 class="q">What did he do on the toilet?</h2><div class="grid">';
   h+=choice("wee",WHAT.wee,"ok")+choice("poo",WHAT.poo,"ok")+choice("both",WHAT.both,"ok")+choice("nothing",WHAT.nothing,"no");
-  h+='</div><p class="hint">He sits for 2–5 minutes. Music or a quiet toy is OK — no iPad until after the wee.</p>';
+  h+='</div><p class="hint">He sits for 2–5 minutes. Music or a quiet toy is fine — no iPad until after the wee.</p>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
   wire("what");
   app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.what=b.dataset.k;
@@ -498,7 +498,7 @@ function accTypeView(){
 function accView(){
   let h=stepHead("acc")+'<h2 class="q">How big was the accident?</h2><div class="grid">';
   h+=choice("small",{e:"⚠️",t:"Small",s:"A little bit"},"no")+choice("big",{e:"🚨",t:"Big",s:"Needs a full change"},"bad");
-  h+='</div><div class="tip"><span class="e">🧼</span><div><b>Stay calm. No comments about the accident.</b>Big: clean and change him in the bathroom. Small: offer the toilet to see if he finishes.</div></div>';
+  h+='</div><div class="tip"><span class="e">🧼</span><div><b>Stay calm. No comments about the accident.</b>Big: clean him up and change him in the bathroom. Small: offer the toilet to see if he finishes.</div></div>';
   app.innerHTML='<div class="screen" style="display:flex;flex-direction:column;gap:14px">'+h+'</div>';
   wire("acc");
   app.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{draft.what=b.dataset.k;delete draft.finished;
@@ -583,7 +583,7 @@ function doneView(){
   const e=draft&&draft.saved; if(!e){go("home");return}
   const w=WHAT[e.what], st=stats(), nd=nextDue(st);
   let msg;
-  if(w.ok&&e.reward==="yes") msg="Great job, Matty! Pack the reward away after 10–20 min and reset the timer.";
+  if(w.ok&&e.reward==="yes") msg="Good on ya, Matty! Pack the reward away after 10–20 min and reset the timer.";
   else if(e.what==="nothing") msg="Try again in "+(e.why==="wake"?"15 min":"15–20 min")+".";
   else if(w.acc) msg="Accidents are normal while he is learning. Keep following the timer.";
   else msg="Saved.";
@@ -596,7 +596,7 @@ function doneView(){
 }
 
 function dailyView(){
-  let h='<div class="top"><button class="iconbtn" id="b-back" aria-label="Back">←</button><div class="who"><h1>Daily check</h1><p>Once a day, in the afternoon</p></div><button class="iconbtn" id="b-x" aria-label="Cancel">✕</button></div>';
+  let h='<div class="top"><button class="iconbtn" id="b-back" aria-label="Back">←</button><div class="who"><h1>Daily check</h1><p>Once a day, in the arvo</p></div><button class="iconbtn" id="b-x" aria-label="Cancel">✕</button></div>';
   h+='<h2 class="q">Was Osmalax given today?</h2><p class="hint">In a 200 mL drink. Trained staff only — also write it on the medication chart.</p><div class="grid" id="f-osm">'
     +choice("yes",{e:"💊",t:"Yes, given"},draft.osmalax==="yes"?"ok":"")+choice("no",{e:"❌",t:"Not given",s:"Add a note why"},draft.osmalax==="no"?"bad":"")+'</div>';
   h+='<div class="field"><label>Drinks so far today (aim 1.5–2 L)</label><div class="chips" id="f-dr">';
@@ -621,7 +621,7 @@ function histView(){
   const t=dstr(new Date());
   const items=log.filter(x=>x.date===t).sort((a,b)=>b.ts-a.ts);
   let h='<div class="top"><button class="iconbtn" id="b-back" aria-label="Back">←</button><div class="who"><h1>Today on this phone</h1><p>'+items.length+' entries</p></div></div><div class="list">';
-  if(!items.length) h+='<p class="empty">Nothing recorded on this phone today yet. Tap “Record a toilet trip” after his next sit.</p>';
+  if(!items.length) h+='<p class="empty">Nothing recorded on this phone today yet. Tap ‘Record a toilet trip’ after his next sit.</p>';
   for(const e of items){
     const st=e.demo?'<span class="s demo">example</span>':e.sent?'<span class="s ok">✓ sent</span>':'<span class="s wait">⏳ waiting</span>';
     if(e.kind==="level") h+='<div class="item"><span class="t">'+nice(e.ts)+'</span><span class="w">🔼 Level '+e.level+'<small>Moved up · '+esc(e.initials)+'</small></span>'+st+'</div>';

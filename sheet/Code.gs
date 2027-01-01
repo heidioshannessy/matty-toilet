@@ -209,7 +209,7 @@ function refresh() {
   // Daily summary: every day from START_DATE to today (newest first), Sydney time
   const s = sheet(TABS.summary);
   const head = ['Date','Trips','💧 Wees in toilet','💩 Poos in toilet','❌ Nothing','⚠️ Small accidents','🚨 Big accidents','🙋 Matty asked','Success','Alert',
-                '💧 Wee prompted','💧 Wee self-initiated','💧 Wee accidents','💩 Poo prompted','💩 Poo self-initiated','💩 Poo accidents','🩲 In underwear','🧷 In pull-up'];
+                '💧 Wee prompted','💧 Wee self-initiated','💧 Wee accidents','💩 Poo prompted','💩 Poo self-initiated','💩 Poo accidents','🩲 In undies','🧷 In pull-ups'];
   const out = [head], now = new Date();
   for (let i = 0; i < 400; i++) {
     const day = new Date(now.getTime() - i * 864e5), key = Utilities.formatDate(day, TZ, 'yyyy-MM-dd');

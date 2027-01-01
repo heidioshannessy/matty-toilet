@@ -153,7 +153,7 @@ h2.q{font-size:28px;line-height:1.15;margin:4px 0 0;text-wrap:balance}
    Entries are kept on the phone and sent to the Google Sheet whenever there is internet. */
 (function(){
 "use strict";
-const APP_VERSION = "20270101-200834";   // set by tools/release.py — must match version.json
+const APP_VERSION = "20270101-201445";   // set by tools/release.py — must match version.json
 let updateReady = null;
 const RENEE = "0422 457 363";
 const LEVELS = {1:{min:90,label:"90 min"},2:{min:100,label:"100 min"},3:{min:120,label:"120 min"},4:{min:null,label:"Renee confirms"}};
@@ -422,7 +422,7 @@ function homeView(){
     +'<div class="stat'+(st.goal1>=10?' good':'')+'"><div class="n">'+Math.min(st.goal1,10)+'/10</div><div class="l">Goal 1<br>timer wees</div></div>'
     +'<div class="stat'+(st.acc>5?' bad':'')+'"><div class="n">'+st.acc+'</div><div class="l">accidents<br>today</div></div></div>';
   const T2=todayCounts2();
-  h+='<div class="stats"><div class="stat good"><div class="n">'+T2.prompted+'</div><div class="l">prompted<br>today</div></div><div class="stat good"><div class="n">'+T2.self+'</div><div class="l">self-initiated<br>today</div></div><div class="stat"><div class="n">'+T2.undies+'</div><div class="l">entries in<br>undies</div></div></div>';
+  h+='<div class="stats"><div class="stat good"><div class="n">'+T2.prompted+'</div><div class="l">prompted<br>today</div></div><div class="stat good"><div class="n">'+T2.self+'</div><div class="l">self-initiated<br>today</div></div><div class="stat"><div class="n">'+T2.undies+'</div><div class="l">times in undies<br>today</div></div></div>';
   h+='<button class="big alt" id="b-sit"><span class="e">🚽</span><span><b>How Matty sits for a poo</b><span>Picture guide — feet on the stool</span></span></button>';
   h+='<button class="big alt" id="b-daily"><span class="e">💊</span><span><b>Daily: Osmalax & drinks</b><span>Once a day, in the arvo</span></span></button>';
   h+='<button class="big alt" id="b-hist"><span class="e">📋</span><span><b>Today on this phone</b><span>'+todayCounts().trips+' trips recorded</span></span></button>';

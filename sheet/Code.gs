@@ -191,21 +191,19 @@ function status() {
 /* ================= Dashboard, Daily summary, Accidents tab ================= */
 function refresh() {
   const st = status();
-  // Dashboard (same layout as before)
+  // Dashboard (same layout as before): labels row 4, values row 5, notes row 6; labels row 8, values row 9, notes row 10;
+  // move-up message row 12, Goal 1 bar row 13
   const d = sheet(TABS.dash);
   try {
-    d.getRange('A6').setValue(st.level); d.getRange('C6').setValue(st.streak);
-    d.getRange('E6').setValue(st.goal1); d.getRange('G6').setValue(st.accidentsToday);
-    d.getRange('A10').setValue(st.tripsToday); d.getRange('C10').setValue(st.askedAll);
-    d.getRange('E10').setValue(st.poosAll); d.getRange('G10').setValue(st.toCheck);
+    d.getRange('A5:H5').setValues([[st.level, '', st.streak, '', st.goal1, '', st.accidentsToday, '']]);
+    d.getRange('A9:H9').setValues([[st.tripsToday, '', st.askedAll, '', st.poosAll, '', st.toCheck, '']]);
+    d.getRange('G6').setValue(st.accidentsToday > 5 ? '🚩 more than 5 — call Renee ' + RENEE : 'more than 5 = call Renee ' + RENEE);
     const togo = Math.max(0, 3 - st.streak);
-    d.getRange('A13').setValue(st.level >= 3 ? '🎉  Level 3 — ask Renee about Level 4'
+    d.getRange('A12').setValue(st.level >= 3 ? '🎉  Level 3 — ask Renee about Level 4'
       : togo === 0 ? '🔼  3 wees in a row — move up to Level ' + (st.level + 1) + ' now'
       : '🔼  Move up a level after 3 wees in a row  —  ' + togo + ' to go');
     const g = Math.min(st.goal1, 10);
-    d.getRange('A14').setValue('●'.repeat(g) + '○'.repeat(10 - g) + '   ' + g + ' / 10 timer wees in a row (Goal 1)');
-    if (st.accidentsToday > 5) d.getRange('G7').setValue('🚩 more than 5 — call Renee ' + RENEE);
-    else d.getRange('G7').setValue('more than 5 = call Renee ' + RENEE);
+    d.getRange('A13').setValue('●'.repeat(g) + '○'.repeat(10 - g) + '   ' + g + ' / 10 timer wees in a row (Goal 1)');
   } catch (e) {}
 
   // Daily summary: every day from START_DATE to today (newest first), Sydney time

@@ -1,8 +1,9 @@
 /**
- * Matty – Toilet Diary · Google Sheet script (Apps Script) · Version 2.2 (01/01/2027)
+ * Matty – Toilet Diary · Google Sheet script (Apps Script) · Version 2.3 (01/01/2027)
  * Works with the existing tabs: Dashboard, Daily summary, Toilet Diary, Osmalax & handover, Level changes.
  *
  * NEW IN VERSION 2
+ *  - 2.3: no "level" wording on the Dashboard (shows the toilet timer instead).
  *  - 2.2: counts start fresh from START_DATE (1 January 2027). Older rows are ignored.
  *  - 2.1: adds "Visit no. today" (which toilet visit of the day it was).
  *  - Toilet Diary gets new columns on the right: Wee, Poo (✅ Prompted / 🙋 Self-initiated / ⚠️ Accident),
@@ -195,13 +196,12 @@ function refresh() {
   // move-up message row 12, Goal 1 bar row 13
   const d = sheet(TABS.dash);
   try {
-    d.getRange('A5:H5').setValues([[st.level, '', st.streak, '', st.goal1, '', st.accidentsToday, '']]);
+    const mins = ({1: 90, 2: 100, 3: 120})[st.level] || 120;
+    d.getRange('A4').setValue('⏰ TOILET TIMER'); d.getRange('A6').setValue('after his last wee'); d.getRange('C6').setValue('on the toilet');
+    d.getRange('A5:H5').setValues([[mins + ' min', '', st.streak, '', st.goal1, '', st.accidentsToday, '']]);
     d.getRange('A9:H9').setValues([[st.tripsToday, '', st.askedAll, '', st.poosAll, '', st.toCheck, '']]);
     d.getRange('G6').setValue(st.accidentsToday > 5 ? '🚩 more than 5 — call Renee ' + RENEE : 'more than 5 = call Renee ' + RENEE);
-    const togo = Math.max(0, 3 - st.streak);
-    d.getRange('A12').setValue(st.level >= 3 ? '🎉  Level 3 — ask Renee about Level 4'
-      : togo === 0 ? '🔼  3 wees in a row — move up to Level ' + (st.level + 1) + ' now'
-      : '🔼  Move up a level after 3 wees in a row  —  ' + togo + ' to go');
+    d.getRange('A12').setValue('');
     const g = Math.min(st.goal1, 10);
     d.getRange('A13').setValue('●'.repeat(g) + '○'.repeat(10 - g) + '   ' + g + ' / 10 timer wees in a row (Goal 1)');
   } catch (e) {}

@@ -657,7 +657,7 @@ render(); sync();
 setInterval(()=>{if(view==="home")render()},30000);
 
 /* offline support when installed on a phone (ignored in previews that don't allow it) */
-
+}).catch(()=>{}); }catch(e){}
 try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
 })();
 </script>

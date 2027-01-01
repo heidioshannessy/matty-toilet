@@ -153,7 +153,7 @@ h2.q{font-size:28px;line-height:1.15;margin:4px 0 0;text-wrap:balance}
    Entries are kept on the phone and sent to the Google Sheet whenever there is internet. */
 (function(){
 "use strict";
-const APP_VERSION = "20270101-200028";   // set by tools/release.py — must match version.json
+const APP_VERSION = "20270101-200228";   // set by tools/release.py — must match version.json
 let updateReady = null;
 const RENEE = "0422 457 363";
 const LEVELS = {1:{min:90,label:"90 min"},2:{min:100,label:"100 min"},3:{min:120,label:"120 min"},4:{min:null,label:"Renee confirms"}};
@@ -420,7 +420,6 @@ function homeView(){
       +'<span class="v">'+nice(nd.ts)+(due?'':' <span style="font-size:17px;color:var(--muted)">in '+(mins>=60?Math.floor(mins/60)+" h "+(mins%60)+" min":mins+" min")+'</span>')+'</span>'
       +'<span class="h">'+esc(nd.why)+'. Keep using the timer on his iPad / Google Home.</span></div>';
   }
-  if(updateReady) h+='<div class="banner up"><span class="e">🔄</span><div>A new version of the app is ready<div class="act"><button class="btn" onclick="window.__mtdUpdate()">Update now</button></div></div></div>';
   h+='<div class="me">👤 '+(curName()?'Recording as <b>'+esc(curName())+'</b><button class="linkbtn" id="b-notme">Not you?</button>':'You will be asked for your name when you save')+'</div>';
   h+='<button class="big" id="b-trip"><span class="e">🚽</span><span><b>Record a toilet trip</b><span>or an accident</span></span></button>';
   h+='<div class="stats">'
@@ -661,7 +660,12 @@ function settingsView(){
 function render(){
   ({home:homeView,posture:posture,howsit:howSit,why:whyView,what:whatView,acctype:accTypeView,acc:accView,stool:stoolView,finish:finishView,reward:rewardView,who:whoView,done:doneView,daily:dailyView,hist:histView,settings:settingsView}[view]||homeView)();
 }
+// after an automatic update, go back to the entry that was in progress
+try{const rs=store.get("resume",null); store.set("resume",null);
+  if(rs&&rs.draft&&Date.now()-rs.at<30*60000){draft=rs.draft;view=rs.view||"home";}
+}catch(e){}
 render(); sync();
+try{if(view==="who"&&draft&&draft.name){const i=document.querySelector("#f-ini");if(i&&!i.value){i.value=draft.name;i.dispatchEvent(new Event("input"))}}}catch(e){}
 
 /* ---------- automatic updates: check GitHub for a newer version, reload as soon as it is safe ---------- */
 async function checkUpdate(){
@@ -670,16 +674,22 @@ async function checkUpdate(){
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
     const v=(await r.json()).version; if(!v||v===APP_VERSION) return;
     let tried=""; try{tried=sessionStorage.getItem("mtd_reloaded_to")||""}catch(e){}
-    if(tried===v){updateReady=v; if(view==="home") render(); return}   // already tried once — show the banner instead of looping
-    updateReady=v;
-    if(view==="home"&&!draft) doUpdate(); else if(view==="home") render();
+    if(tried===v) return;                 // already reloaded once for this version — don't loop
+    updateReady=v; doUpdate();
   }catch(e){}
 }
 function doUpdate(){
   try{sessionStorage.setItem("mtd_reloaded_to",updateReady)}catch(e){}
+  // keep whatever the worker is in the middle of: the screen, their choices and anything typed
+  try{
+    if(draft&&view!=="home"&&view!=="done"){
+      const n=document.querySelector("#f-note"), i=document.querySelector("#f-ini");
+      if(n) draft.note=n.value; if(i&&i.value) draft.name=i.value;
+      store.set("resume",{view:view,draft:draft,at:Date.now()});
+    }
+  }catch(e){}
   location.replace(location.pathname+"?v="+encodeURIComponent(updateReady));   // new address = fresh copy, not the saved one
 }
-window.__mtdUpdate=()=>doUpdate();
 checkUpdate(); setInterval(checkUpdate,60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
 setInterval(()=>{if(view==="home")render()},30000);

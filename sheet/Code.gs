@@ -1,8 +1,9 @@
 /**
- * Matty – Toilet Diary · Google Sheet script (Apps Script) · Version 2.1 (31/12/2026)
+ * Matty – Toilet Diary · Google Sheet script (Apps Script) · Version 2.2 (01/01/2027)
  * Works with the existing tabs: Dashboard, Daily summary, Toilet Diary, Osmalax & handover, Level changes.
  *
  * NEW IN VERSION 2
+ *  - 2.2: counts start fresh from START_DATE (1 January 2027). Older rows are ignored.
  *  - 2.1: adds "Visit no. today" (which toilet visit of the day it was).
  *  - Toilet Diary gets new columns on the right: Wee, Poo (✅ Prompted / 🙋 Self-initiated / ⚠️ Accident),
  *    Accident type, Bristol stool type, Stool size, Stool notes, Where, Wearing, Supported by,
@@ -22,6 +23,7 @@
 
 const TEAM_KEY = 'PASTE-THE-EXISTING-TEAM-KEY-HERE';
 const TZ = 'Australia/Sydney';
+const START_DATE = '2027-01-01';   // counts, Daily summary and Accidents tab start from this date (yyyy-MM-dd)
 const RENEE = '0422 457 363';
 const TABS = { trip: 'Toilet Diary', daily: 'Osmalax & handover', level: 'Level changes',
                dash: 'Dashboard', summary: 'Daily summary', who: 'Accidents by supporter & place' };
@@ -166,8 +168,9 @@ function trip(r) {
 
 /* ================= status (same rules as the app) ================= */
 function status() {
-  const T = rows('trip').map(trip);
-  const L = rows('level').map(r => ({ lvl: true, ts: tsOf(r), level: +r['New level'] || 0 }));
+  const T = rows('trip').map(trip).filter(x => x.date >= START_DATE);
+  const startTs = Utilities.parseDate(START_DATE + ' 00:00', TZ, 'yyyy-MM-dd HH:mm').getTime();
+  const L = rows('level').map(r => ({ lvl: true, ts: tsOf(r), level: +r['New level'] || 0 })).filter(x => x.ts >= startTs);
   const all = T.concat(L).sort((a, b) => a.ts - b.ts);
   let level = 1, streak = 0, goal1 = 0, prevL = null, lastWeeTs = null, lastRetryTs = null;
   all.forEach(x => {
@@ -205,13 +208,14 @@ function refresh() {
     else d.getRange('G7').setValue('more than 5 = call Renee ' + RENEE);
   } catch (e) {}
 
-  // Daily summary: last 30 days, Sydney time
+  // Daily summary: every day from START_DATE to today (newest first), Sydney time
   const s = sheet(TABS.summary);
   const head = ['Date','Trips','💧 Wees in toilet','💩 Poos in toilet','❌ Nothing','⚠️ Small accidents','🚨 Big accidents','🙋 Matty asked','Success','Alert',
                 '💧 Wee prompted','💧 Wee self-initiated','💧 Wee accidents','💩 Poo prompted','💩 Poo self-initiated','💩 Poo accidents','🩲 In underwear','🧷 In pull-up'];
   const out = [head], now = new Date();
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 400; i++) {
     const day = new Date(now.getTime() - i * 864e5), key = Utilities.formatDate(day, TZ, 'yyyy-MM-dd');
+    if (key < START_DATE) break;
     const t = st.all.filter(x => x.date === key);
     const c = f => t.filter(f).length;
     const weeIn = c(x => x.weeOK), weeAcc = c(x => /Accident/.test(x.wee)), acc = c(x => x.acc);
@@ -247,7 +251,7 @@ function refresh() {
   w.getRange(1, 1, tbl.length, 4).setValues(tbl);
   [1, 10, 20].forEach(r => w.getRange(r, 1, 1, 4).setFontWeight('bold').setBackground('#8655C6').setFontColor('#FFFFFF'));
   w.setColumnWidth(1, 280);
-  w.getRange(tbl.length + 2, 1).setValue('Updated ' + Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') + ' (Sydney time). Rows recorded before 30/12/2026 have no supporter or place.');
+  w.getRange(tbl.length + 2, 1).setValue('Counting from ' + START_DATE.split('-').reverse().join('/') + '. Updated ' + Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') + ' (Sydney time).');
 }
 
 /* ================= run once after pasting ================= */

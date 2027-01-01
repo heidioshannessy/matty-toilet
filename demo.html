@@ -153,6 +153,8 @@ h2.q{font-size:28px;line-height:1.15;margin:4px 0 0;text-wrap:balance}
    Entries are kept on the phone and sent to the Google Sheet whenever there is internet. */
 (function(){
 "use strict";
+const APP_VERSION = "20270101-200028";   // set by tools/release.py — must match version.json
+let updateReady = null;
 const RENEE = "0422 457 363";
 const LEVELS = {1:{min:90,label:"90 min"},2:{min:100,label:"100 min"},3:{min:120,label:"120 min"},4:{min:null,label:"Renee confirms"}};
 const WHY = {
@@ -207,6 +209,7 @@ const store = {
 };
 
 /* ---------- connection settings: from link (?api=...&key=...) or saved ---------- */
+try{const q0=new URLSearchParams(location.search);if(q0.get("v")&&!q0.get("api"))history.replaceState(null,"",location.pathname)}catch(e){}
 let cfg = {api:"",key:""};   // DEMO: never connects to the Google Sheet
 const connected = ()=>false;
 
@@ -412,6 +415,7 @@ function homeView(){
       +'<span class="v">'+nice(nd.ts)+(due?'':' <span style="font-size:17px;color:var(--muted)">in '+(mins>=60?Math.floor(mins/60)+" h "+(mins%60)+" min":mins+" min")+'</span>')+'</span>'
       +'<span class="h">'+esc(nd.why)+'. Keep using the timer on his iPad / Google Home.</span></div>';
   }
+  if(updateReady) h+='<div class="banner up"><span class="e">🔄</span><div>A new version of the app is ready<div class="act"><button class="btn" onclick="window.__mtdUpdate()">Update now</button></div></div></div>';
   h+='<div class="me">👤 '+(curName()?'Recording as <b>'+esc(curName())+'</b><button class="linkbtn" id="b-notme">Not you?</button>':'You will be asked for your name when you save')+'</div>';
   h+='<button class="big" id="b-trip"><span class="e">🚽</span><span><b>Record a toilet trip</b><span>or an accident</span></span></button>';
   h+='<div class="stats">'
@@ -654,10 +658,29 @@ function render(){
   ({home:homeView,posture:posture,howsit:howSit,why:whyView,what:whatView,acctype:accTypeView,acc:accView,stool:stoolView,finish:finishView,reward:rewardView,who:whoView,done:doneView,daily:dailyView,hist:histView,settings:settingsView}[view]||homeView)();
 }
 render(); sync();
+
+/* ---------- automatic updates: check GitHub for a newer version, reload as soon as it is safe ---------- */
+async function checkUpdate(){
+  if(!/^https?:/.test(location.protocol)) return;
+  try{
+    const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
+    const v=(await r.json()).version; if(!v||v===APP_VERSION) return;
+    let tried=""; try{tried=sessionStorage.getItem("mtd_reloaded_to")||""}catch(e){}
+    if(tried===v){updateReady=v; if(view==="home") render(); return}   // already tried once — show the banner instead of looping
+    updateReady=v;
+    if(view==="home"&&!draft) doUpdate(); else if(view==="home") render();
+  }catch(e){}
+}
+function doUpdate(){
+  try{sessionStorage.setItem("mtd_reloaded_to",updateReady)}catch(e){}
+  location.replace(location.pathname+"?v="+encodeURIComponent(updateReady));   // new address = fresh copy, not the saved one
+}
+window.__mtdUpdate=()=>doUpdate();
+checkUpdate(); setInterval(checkUpdate,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
 setInterval(()=>{if(view==="home")render()},30000);
 
 /* offline support when installed on a phone (ignored in previews that don't allow it) */
-}).catch(()=>{}); }catch(e){}
 try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
 })();
 </script>

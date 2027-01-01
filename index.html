@@ -343,7 +343,7 @@ function nextDue(st){
   let retry=lastNothing?lastNothing.ts:null; if(st.lastRetryTs&&(!retry||st.lastRetryTs>retry)) retry=st.lastRetryTs;
   const mins=LEVELS[st.level]&&LEVELS[st.level].min;
   if(retry&&(!base||retry>base)) return {ts:retry+15*60000,why:"Try again — no wee at the last sit (15–20 min)"};
-  if(base&&mins) return {ts:base+mins*60000,why:"Level "+st.level+" timer ("+mins+" min after his last wee)"};
+  if(base&&mins) return {ts:base+mins*60000,why:mins+" min after his last wee"};
   return null;
 }
 
@@ -402,7 +402,7 @@ function header(){
   else if(pend) sync='<span class="pill sync-wait">⏳ '+pend+' waiting</span>';
   else sync='<span class="pill sync-ok">✓ '+(navigator.onLine?"Sent":"Saved")+'</span>';
   return '<div class="top"><div class="who"><h1>Toilet diary</h1><p>Matty · '+(navigator.onLine?"online":"offline, saving here")+'</p></div>'
-    +'<span class="pill lvl">Level '+stats().level+'</span>'+sync
+    +sync
     +'<button class="iconbtn" id="b-set" aria-label="Settings">⚙️</button></div>';
 }
 
@@ -411,8 +411,6 @@ function homeView(){
   let h=header();
   if(!connected()) h+='<div class="banner demo"><span class="e">👀</span><div><b>Preview with example entries.</b> Nothing is sent anywhere until the team leader connects this phone to the Google Sheet with the staff link.</div></div>';
   if(st.acc>5) h+='<div class="banner bad"><span class="e">🚩</span><div>More than 5 accidents today<span class="sub">Call Renee Collins on <b>'+RENEE+'</b> (Super Kids plan).</span></div></div>';
-  if(st.streak>=3 && st.level<3) h+='<div class="banner up"><span class="e">🔼</span><div>3 wees in a row — time to move up!<span class="sub">Move to Level '+(st.level+1)+' ('+LEVELS[st.level+1].label+') and tell the next shift.</span><div class="act"><button class="btn" id="b-up">Move to Level '+(st.level+1)+'</button></div></div></div>';
-  else if(st.streak>=3 && st.level===3) h+='<div class="banner up"><span class="e">🎉</span><div>3 wees in a row at Level 3<span class="sub">Ask Renee about Level 4.</span></div></div>';
   if(nd){
     const due=nd.ts<=now, mins=Math.round((nd.ts-now)/60000);
     h+='<div class="next'+(due?' due':'')+'"><span class="e">'+(due?"🔔":"⏰")+'</span><span class="k">'+(due?"Toilet time now":"Next toilet time")+'</span>'
@@ -422,7 +420,7 @@ function homeView(){
   h+='<div class="me">👤 '+(curName()?'Recording as <b>'+esc(curName())+'</b><button class="linkbtn" id="b-notme">Not you?</button>':'You will be asked for your name when you save')+'</div>';
   h+='<button class="big" id="b-trip"><span class="e">🚽</span><span><b>Record a toilet trip</b><span>or an accident</span></span></button>';
   h+='<div class="stats">'
-    +'<div class="stat'+(st.streak>=3?' good':'')+'"><div class="n">'+st.streak+'</div><div class="l">wees in a row<br>(3 = level up)</div></div>'
+    +'<div class="stat'+(st.streak>=3?' good':'')+'"><div class="n">'+st.streak+'</div><div class="l">wees in a row<br>on the toilet</div></div>'
     +'<div class="stat'+(st.goal1>=10?' good':'')+'"><div class="n">'+Math.min(st.goal1,10)+'/10</div><div class="l">Goal 1<br>timer wees</div></div>'
     +'<div class="stat'+(st.acc>5?' bad':'')+'"><div class="n">'+st.acc+'</div><div class="l">accidents<br>today</div></div></div>';
   const T2=todayCounts2();
